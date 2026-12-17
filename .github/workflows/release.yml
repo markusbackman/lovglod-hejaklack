@@ -1,0 +1,152 @@
+name: Release firmware
+
+# Tag v1.2.3 and the firmware is built for both boards, signed and published
+# as a GitHub release. Devices find it through the Releases API and update
+# themselves, each taking the binary for its own board.
+#
+# A version with a suffix (v1.3.0-rc1) is published as a pre-release and only
+# reaches devices on the beta channel: stable devices read /releases/latest,
+# which never returns a pre-release.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to build, without v (1.2.3 = stable, 1.3.0-rc1 = beta)'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: firmware
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Work out the version
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            V="${{ inputs.version }}"
+          else
+            V="${GITHUB_REF_NAME#v}"
+          fi
+          # The device compares the string as-is; refuse anything ambiguous.
+          if ! printf '%s' "$V" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+            echo "::error::Invalid version: '$V' (expected 1.2.3 or 1.3.0-rc1)"
+            exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "tag=v$V"    >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cache the PlatformIO toolchain
+        uses: actions/cache@v4
+        with:
+          path: ~/.platformio
+          key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
+          restore-keys: pio-${{ runner.os }}-
+
+      - name: Install PlatformIO
+        # esptool pinned: a new major renamed merge_bin and changed defaults.
+        run: pip install --upgrade platformio "esptool~=4.8"
+
+      - name: Build both boards
+        env:
+          PLATFORMIO_BUILD_FLAGS: -DFW_VERSION='"${{ steps.ver.outputs.version }}"'
+        run: pio run -e lcd146 -e lcd128
+
+      - name: Package, sign and check
+        env:
+          OTA_SIGNING_KEY: ${{ secrets.OTA_SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          V='${{ steps.ver.outputs.version }}'
+          TAG='${{ steps.ver.outputs.tag }}'
+          mkdir -p dist
+
+          # Devices refuse unsigned firmware. Without the key there is nothing
+          # worth publishing.
+          if [ -z "${OTA_SIGNING_KEY:-}" ]; then
+            echo "::error::Secret OTA_SIGNING_KEY missing. Run tools/generate-ota-key.sh and gh secret set OTA_SIGNING_KEY."
+            exit 1
+          fi
+          umask 077
+          printf '%s\n' "$OTA_SIGNING_KEY" > signing_key.pem
+          sed -n '/-----BEGIN PUBLIC KEY-----/,/-----END PUBLIC KEY-----/p' include/ota_pubkey.h > pubkey.pem
+
+          BOOT_APP0=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin -print -quit)
+          [ -n "$BOOT_APP0" ] || { echo "::error::boot_app0.bin not found"; exit 1; }
+          LIMIT=6291456      # app slot in partitions.csv
+
+          echo "### Firmware $V" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "| Board | Size | SHA-256 |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|---|" >> "$GITHUB_STEP_SUMMARY"
+
+          for B in lcd146 lcd128; do
+            BIN=dist/firmware-$B.bin
+            cp .pio/build/$B/firmware.bin "$BIN"
+            SIZE=$(stat -c%s "$BIN")
+            SHA=$(sha256sum "$BIN" | cut -d' ' -f1)
+
+            openssl dgst -sha256 -sign signing_key.pem -out dist/firmware-$B.sig "$BIN"
+            # Verify against the public key that is actually inside the binary,
+            # so a rotated private key can't silently lock every device out.
+            openssl dgst -sha256 -verify pubkey.pem -signature dist/firmware-$B.sig "$BIN" \
+              || { echo "::error::Signature does not verify against include/ota_pubkey.h"; exit 1; }
+            SIG=$(base64 -w0 dist/firmware-$B.sig)
+
+            [ "$SIZE" -le "$LIMIT" ] || { echo "::error::$BIN is $SIZE bytes, the slot holds $LIMIT"; exit 1; }
+            strings "$BIN" | grep -q "Hejaklack/$V" || { echo "::error::FW_VERSION $V not found in $BIN"; exit 1; }
+
+            cat > dist/firmware-$B.json <<EOF
+          {
+            "version": "$V",
+            "url": "https://github.com/${{ github.repository }}/releases/download/$TAG/firmware-$B.bin",
+            "sha256": "$SHA",
+            "size": $SIZE,
+            "sig": "$SIG"
+          }
+          EOF
+
+            # A complete image for a board that has never run Hejaklack: write
+            # it at offset 0 over USB (web flasher or esptool). Devices never
+            # download this one; they take firmware-$B.bin via the manifest.
+            esptool.py --chip esp32s3 merge_bin -o dist/hejaklack-$B-full.bin \
+              --flash_mode dio --flash_freq 80m --flash_size 16MB \
+              0x0     .pio/build/$B/bootloader.bin \
+              0x8000  .pio/build/$B/partitions.bin \
+              0xe000  "$BOOT_APP0" \
+              0x10000 "$BIN"
+            ( cd dist && sha256sum hejaklack-$B-full.bin > hejaklack-$B-full.bin.sha256 )
+
+            echo "| $B | $SIZE bytes ($(( SIZE * 100 / LIMIT )) %) | \`$SHA\` |" >> "$GITHUB_STEP_SUMMARY"
+          done
+          rm -f signing_key.pem pubkey.pem
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.ver.outputs.tag }}
+          V: ${{ steps.ver.outputs.version }}
+        run: |
+          set -euo pipefail
+          # The channel follows the version, so an rc can never reach stable devices.
+          case "$V" in *-*) PRE=true ;; *) PRE=false ;; esac
+          FILES=$(ls dist/*)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $FILES --clobber
+            gh release edit "$TAG" --prerelease="$PRE"
+          else
+            gh release create "$TAG" $FILES --title "v$V" --generate-notes --prerelease="$PRE"
+          fi
+          echo "Channel: $([ "$PRE" = true ] && echo beta || echo stable)"

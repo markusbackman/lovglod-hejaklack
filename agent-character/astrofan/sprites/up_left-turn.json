@@ -1,0 +1,331 @@
+{
+  "title": "Astro Fan up_left track",
+  "provider": "point-sampled render of the painted Meshy figure (agent-character/astrofan/tools/render_astrofan.py)",
+  "width": 240,
+  "height": 224,
+  "count": 24,
+  "registration": "exact by construction; fixed scale about a fixed pivot",
+  "blinkLevels": [
+    1,
+    0.75,
+    0.5,
+    0.25,
+    0
+  ],
+  "blinkProcessing": "Eyes redrawn on the visor at each openness, lower lid fixed.",
+  "frames": [
+    {
+      "file": "up_left-00.png",
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-00-blink-1.png",
+        "up_left-00-blink-2.png",
+        "up_left-00-blink-3.png",
+        "up_left-00-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-01.png",
+      "yaw": -2.0,
+      "pitch": -1.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-01-blink-1.png",
+        "up_left-01-blink-2.png",
+        "up_left-01-blink-3.png",
+        "up_left-01-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-02.png",
+      "yaw": -4.0,
+      "pitch": -2.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-02-blink-1.png",
+        "up_left-02-blink-2.png",
+        "up_left-02-blink-3.png",
+        "up_left-02-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-03.png",
+      "yaw": -6.0,
+      "pitch": -3.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-03-blink-1.png",
+        "up_left-03-blink-2.png",
+        "up_left-03-blink-3.png",
+        "up_left-03-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-04.png",
+      "yaw": -8.0,
+      "pitch": -4.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-04-blink-1.png",
+        "up_left-04-blink-2.png",
+        "up_left-04-blink-3.png",
+        "up_left-04-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-05.png",
+      "yaw": -10.0,
+      "pitch": -5.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-05-blink-1.png",
+        "up_left-05-blink-2.png",
+        "up_left-05-blink-3.png",
+        "up_left-05-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-06.png",
+      "yaw": -12.0,
+      "pitch": -6.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-06-blink-1.png",
+        "up_left-06-blink-2.png",
+        "up_left-06-blink-3.png",
+        "up_left-06-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-07.png",
+      "yaw": -14.0,
+      "pitch": -7.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-07-blink-1.png",
+        "up_left-07-blink-2.png",
+        "up_left-07-blink-3.png",
+        "up_left-07-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-08.png",
+      "yaw": -16.0,
+      "pitch": -8.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-08-blink-1.png",
+        "up_left-08-blink-2.png",
+        "up_left-08-blink-3.png",
+        "up_left-08-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-09.png",
+      "yaw": -18.0,
+      "pitch": -9.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-09-blink-1.png",
+        "up_left-09-blink-2.png",
+        "up_left-09-blink-3.png",
+        "up_left-09-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-10.png",
+      "yaw": -20.0,
+      "pitch": -10.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-10-blink-1.png",
+        "up_left-10-blink-2.png",
+        "up_left-10-blink-3.png",
+        "up_left-10-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-11.png",
+      "yaw": -22.0,
+      "pitch": -11.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-11-blink-1.png",
+        "up_left-11-blink-2.png",
+        "up_left-11-blink-3.png",
+        "up_left-11-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-12.png",
+      "yaw": -24.0,
+      "pitch": -12.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-12-blink-1.png",
+        "up_left-12-blink-2.png",
+        "up_left-12-blink-3.png",
+        "up_left-12-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-13.png",
+      "yaw": -26.0,
+      "pitch": -13.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-13-blink-1.png",
+        "up_left-13-blink-2.png",
+        "up_left-13-blink-3.png",
+        "up_left-13-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-14.png",
+      "yaw": -28.0,
+      "pitch": -14.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-14-blink-1.png",
+        "up_left-14-blink-2.png",
+        "up_left-14-blink-3.png",
+        "up_left-14-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-15.png",
+      "yaw": -30.0,
+      "pitch": -15.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-15-blink-1.png",
+        "up_left-15-blink-2.png",
+        "up_left-15-blink-3.png",
+        "up_left-15-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-16.png",
+      "yaw": -32.0,
+      "pitch": -16.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-16-blink-1.png",
+        "up_left-16-blink-2.png",
+        "up_left-16-blink-3.png",
+        "up_left-16-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-17.png",
+      "yaw": -34.0,
+      "pitch": -17.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-17-blink-1.png",
+        "up_left-17-blink-2.png",
+        "up_left-17-blink-3.png",
+        "up_left-17-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-18.png",
+      "yaw": -36.0,
+      "pitch": -18.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-18-blink-1.png",
+        "up_left-18-blink-2.png",
+        "up_left-18-blink-3.png",
+        "up_left-18-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-19.png",
+      "yaw": -38.0,
+      "pitch": -19.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-19-blink-1.png",
+        "up_left-19-blink-2.png",
+        "up_left-19-blink-3.png",
+        "up_left-19-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-20.png",
+      "yaw": -40.0,
+      "pitch": -20.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-20-blink-1.png",
+        "up_left-20-blink-2.png",
+        "up_left-20-blink-3.png",
+        "up_left-20-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-21.png",
+      "yaw": -42.0,
+      "pitch": -21.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-21-blink-1.png",
+        "up_left-21-blink-2.png",
+        "up_left-21-blink-3.png",
+        "up_left-21-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-22.png",
+      "yaw": -44.0,
+      "pitch": -22.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-22-blink-1.png",
+        "up_left-22-blink-2.png",
+        "up_left-22-blink-3.png",
+        "up_left-22-blink-4.png"
+      ]
+    },
+    {
+      "file": "up_left-23.png",
+      "yaw": -46.0,
+      "pitch": -23.0,
+      "roll": 0.0,
+      "blinkMaskState": "rendered",
+      "blinks": [
+        "up_left-23-blink-1.png",
+        "up_left-23-blink-2.png",
+        "up_left-23-blink-3.png",
+        "up_left-23-blink-4.png"
+      ]
+    }
+  ],
+  "playback": "Discrete frames only. Reverse reuses the identical frames in reverse order."
+}

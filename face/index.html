@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hejaklack – ansiktssimulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Antonio:wght@400;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/sim.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="marker"></span><h1>Hejaklack</h1><span class="sub">ansiktet på displayen – simulator</span></div>
+  <div class="top-right">
+    <label>Display
+      <select id="displaySel">
+        <option value="412">1.46" touch · 412×412</option>
+        <option value="240">1.28" · 240×240</option>
+      </select>
+    </label>
+    <label>Zoom <input type="range" id="zoom" min="0.5" max="1.6" step="0.05" value="1"></label>
+    <label><input type="checkbox" id="scoreStrip" checked> ställning under match</label>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ─── the device ─── -->
+  <section class="stage">
+    <div class="helmet">
+      <div class="bezel" id="bezel">
+        <canvas id="screen" width="412" height="412"></canvas>
+      </div>
+    </div>
+    <p class="hint">Klicka = tryck · håll = kram · dra uppåt = lyft · rucka fram och tillbaka = skaka</p>
+
+    <div class="status">
+      <div><span class="k">Läge</span><span class="v" id="moodLabel">–</span></div>
+      <div><span class="k">Reaktion</span><span class="v" id="actLabel">–</span></div>
+      <div><span class="k">Kort</span><span class="v" id="cardLabel">–</span></div>
+      <div><span class="k">Klocka</span><span class="v" id="clockLabel">–</span></div>
+    </div>
+
+    <h2>Logg</h2>
+    <ol class="log" id="log"></ol>
+  </section>
+
+  <!-- ─── controls ─── -->
+  <section class="panel">
+
+    <h2>Läge mellan matcher</h2>
+    <div class="grid">
+      <button data-scenario="idle">Vardag</button>
+      <button data-scenario="won">Vann senast</button>
+      <button data-scenario="lost">Förlorade senast</button>
+      <button data-scenario="matchday">Matchdag</button>
+      <button data-scenario="walkon">Intåg (nedsläpp om 3 min)</button>
+      <button data-scenario="night">Natt – sover</button>
+      <button data-scenario="summer">Sommaruppehåll</button>
+    </div>
+    <div class="row">
+      <label>Tid på dygnet <input type="range" id="hour" min="0" max="23.75" step="0.25" value="18"><span id="hourLabel">18:00</span></label>
+    </div>
+
+    <h2>Färger</h2>
+    <div class="themes" id="themes"></div>
+    <div class="swatches" id="swatches"></div>
+    <div class="row">
+      <button id="themeReset">Återställ temat</button>
+      <button id="themeCopy">Kopiera färgerna som JSON</button>
+      <span class="muted" id="themeNote"></span>
+    </div>
+
+    <h2>Matchen</h2>
+    <div class="row">
+      <button class="primary" id="startMatch">Starta match</button>
+      <button id="endMatch">Matchen slut → senaste resultat</button>
+    </div>
+    <div class="row">
+      <label>Spela upp
+        <select id="playKind">
+          <option value="win">vinst 3–2</option>
+          <option value="ot">övertidsvinst</option>
+          <option value="loss">förlust 1–3</option>
+        </select>
+      </label>
+      <label>Fart
+        <select id="playSpeed">
+          <option value="40">snabb (period 30 s)</option>
+          <option value="10">lugn (period 2 min)</option>
+          <option value="1">realtid</option>
+        </select>
+      </label>
+      <button class="primary" id="playMatch">▶ Spela upp hel match</button>
+      <button id="stopPlay">■ Stopp</button>
+    </div>
+    <div class="grid">
+      <button data-ev="faceoff">Nedsläpp</button>
+      <button data-ev="shotUs">Skott Löven</button>
+      <button data-ev="shotThem">Skott motståndare</button>
+      <button class="gold" data-ev="goalUs">MÅL LÖVEN</button>
+      <button data-ev="goalThem">Mål motståndare</button>
+      <button data-ev="penaltyThem">Utvisning motståndare → PP</button>
+      <button data-ev="penaltyUs">Utvisning Löven → BP</button>
+      <button data-ev="ppEnd">Utvisningen slut</button>
+      <button data-ev="periodEnd">Periodslut → paus</button>
+      <button data-ev="nextPeriod">Nästa period</button>
+      <button data-ev="overtime">Övertid</button>
+      <button data-ev="shootout">Straffar</button>
+      <button data-ev="finalSignal">Slutsignal</button>
+    </div>
+    <div class="row">
+      <label>Målets vikt <input type="range" id="goalWeight" min="0" max="1" step="0.05" value="0.5"><span id="goalWeightLabel">0.50</span></label>
+      <label>Löven <input type="number" id="scoreUs" min="0" max="20" value="0"></label>
+      <label>Motst. <input type="number" id="scoreThem" min="0" max="20" value="0"></label>
+      <label>Period <input type="number" id="period" min="1" max="5" value="1"></label>
+      <label>Speltid <input type="range" id="clock" min="0" max="1200" step="10" value="0"><span id="clockValue">0:00</span></label>
+      <label><input type="checkbox" id="runClock" checked> klockan går</label>
+    </div>
+
+    <h2>Sensorer</h2>
+    <div class="grid">
+      <button data-ev="tap">Tryck (visa kort)</button>
+      <button data-ev="longPress">Håll (kram)</button>
+      <button data-ev="lift">Lyft upp</button>
+      <button data-ev="putDown">Ställ ner</button>
+      <button data-ev="shake">Skaka</button>
+      <button data-ev="motionL">Rörelse till vänster</button>
+      <button data-ev="motionR">Rörelse till höger</button>
+      <button data-ev="yawn">Gäspa</button>
+    </div>
+    <div class="row">
+      <label>Lutning <input type="range" id="tilt" min="-1" max="1" step="0.05" value="0"></label>
+      <button id="tiltReset">Rakt</button>
+    </div>
+
+    <h2>System</h2>
+    <div class="grid">
+      <button data-net="ok">Allt ok</button>
+      <button data-net="boot">Startar</button>
+      <button data-net="portal">Setup-portal</button>
+      <button data-net="connecting">Ansluter</button>
+      <button data-net="nodata">Ingen data</button>
+      <button data-net="updating">Uppdaterar</button>
+    </div>
+    <div class="row">
+      <label>Nedladdning <input type="range" id="progress" min="0" max="1" step="0.01" value="0.35"></label>
+    </div>
+
+    <h2>Fakta som korten visar</h2>
+    <div class="facts">
+      <fieldset>
+        <legend>Senaste match</legend>
+        <label>Motståndare <input id="lastOpp" value="SAIK" maxlength="4"></label>
+        <label>Löven <input type="number" id="lastUs" value="4" min="0"></label>
+        <label>Motst. <input type="number" id="lastThem" value="2" min="0"></label>
+        <label><input type="checkbox" id="lastHome"> hemma</label>
+        <label><input type="checkbox" id="lastOt"> efter övertid</label>
+        <label>Dagar sedan <input type="number" id="lastDays" value="1" min="0"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Nästa match</legend>
+        <label>Motståndare <input id="nextOpp" value="LHF" maxlength="4"></label>
+        <label><input type="checkbox" id="nextHome" checked> hemma</label>
+        <label>Om (timmar) <input type="number" id="nextHours" value="50" step="0.5"></label>
+        <label><input type="checkbox" id="nextNone"> ingen nästa match</label>
+      </fieldset>
+      <fieldset>
+        <legend>Tabellen</legend>
+        <label>Plats <input type="number" id="tablePos" value="3" min="1" max="14"></label>
+        <label>Poäng <input type="number" id="tablePts" value="24" min="0"></label>
+        <label>Matcher <input type="number" id="tableGp" value="12" min="0"></label>
+      </fieldset>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="js/sim.js"></script>
+</body>
+</html>

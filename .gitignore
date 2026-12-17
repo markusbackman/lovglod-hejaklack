@@ -1,0 +1,29 @@
+# PlatformIO / builds
+firmware/.pio/
+firmware/build/
+firmware/include/web_assets.h
+.vscode/
+
+# NEVER commit the private OTA signing key — it lives in the GitHub secret
+firmware/ota_signing_key.pem
+*.pem
+
+# Python
+__pycache__/
+.venv/
+
+.DS_Store
+
+# Added on repo creation
+.DS_Store
+.venv/
+__pycache__/
+build/
+.pio/
+.esphome/
+node_modules/
+*.pem
+.env
+# >100MB, over the GitHub file limit
+Meshy_AI_Cheerful Astro Fan_1791102930_texture.stl
+Meshy_AI_Cheerful Astro Fan_1791102930_texture copy.stl
