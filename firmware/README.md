@@ -62,10 +62,15 @@ which only exists in ESP-IDF 5.
 | Tilt | eyes slide with gravity |
 | No WiFi / saved WiFi not answering / no SHL / updating | setup text / "WIFI SVARAR INTE" / "INGEN DATA" / progress ring |
 
-A TV delay (admin page) holds goals, score and period changes back so the face never
-spoils a goal before the broadcast shows it.
+A TV delay (admin page, 35 s by default) holds goals, score and period changes back so the
+face never spoils a goal before the broadcast shows it. Goals, shots and penalties count from
+when they happened in the arena, so SHL's own lag comes off the delay.
 
 ## Admin page
+
+The page itself, the WiFi setup and the common API come from lovglod-core and are the same in
+LövGlöd. `web/product.js` and `src/admin.cpp` add what only a Hejaklack has: the face, the
+colours, its settings and the reaction buttons.
 
 `http://hejaklack.local` runs the simulator's engine (`../face/js/face.js` and `life.js`, embedded at
 build time by `tools/embed_web.py`) with the device's state, so the preview matches the
@@ -73,17 +78,27 @@ display. From there: five themes or your own colour per role, brightness and nig
 brightness, sleep hours, TV delay, 180° rotation, test buttons for every reaction, a test
 mode that pushes a match state, match data, OTA source and beta channel, debug log.
 
-JSON API (`src/portal.cpp`): `GET /api/state`, `POST /api/settings`, `POST /api/event
+JSON API (lovglod-core's `portal.cpp`; `/api/event` is in `src/admin.cpp`): `GET /api/state`, `POST /api/settings`, `POST /api/event
 {"name":"goalUs"}`, `POST /api/push {"live":{…}}` / `{"end":true}` (only with test mode
-on), `POST /api/refresh`, `/api/ota/check`, `/api/restart`, `/api/forget`, `GET /api/debug`.
+on), `POST /api/refresh`, `/api/ota/check`, `/api/netcheck`, `/api/stats/send`, `/api/restart`, `/api/forget`,
+`GET /api/debug`.
 
-Work on the page without a board: `python3 tools/admin_mock.py` → http://localhost:8766/.
+Work on the page without a board: `python3 tools/admin_mock.py` → http://localhost:8766/. It
+serves the lovglod-core that PlatformIO fetched; set `LOVGLOD_CORE` to use a checkout.
 
 The same API answers over USB serial, for a board that isn't reachable on the network: one
 command per line, `<path> [json]`, reply `@<status> <body>`. For example
 `/api/event {"name":"goalUs"}` or `/api/state`. `/api/wifi {"ssid":"…","pass":"…"}` (serial
 only) does the setup page's job. Opening the port resets the board on some hosts, so keep
 one connection open rather than one per command.
+
+## Statistics
+
+Hejaklack sends the same health reports as LövGlöd to the same fleet page, marked
+`"product":"hejaklack"`: version, uptime, restarts and updates once a day (basic), or also
+name, signal, memory, settings and WiFi outages every six hours (extended, the default).
+Never during a match, and nothing that points out the home: no network name, IP or MAC. The
+choice is on the setup page and the admin page, and the debug log shows the exact report.
 
 ## How it's built
 
@@ -96,11 +111,12 @@ src/screen.cpp      30 fps: bands rasterized on both cores, pushed in order by a
                     DMA runs; skips unchanged bands, night dimming
 src/display.cpp     esp_lcd panel setup and backlight; panel_spd2010.c / panel_gc9a01.c vendored (Apache-2.0)
 src/input.cpp       SPD2010 touch → tap/long press; QMI8658 → lift, put down, shake, knock, tilt
-src/shl.cpp         SHL API + SSE client from LövGlöd, plus league table and per-event queue
-src/portal.cpp      captive portal, admin page, JSON API
-src/updater.cpp     signed self-update (from LövGlöd), per-board release assets
-src/settings.cpp    NVS
-web/                admin page (gzipped into include/web_assets.h at build)
+src/admin.cpp       our part of the admin page's API: face state, colours, reactions, test mode
+src/settings.cpp    our own settings in NVS, on top of the shared ones
+lovglod-core        shared with LövGlöd (github.com/markusbackman/lovglod-core): SHL API + live stream,
+                    signed self-update, network check, statistics, common settings, captive portal, admin
+                    page. Pinned in platformio.ini
+web/product.js      our part of the admin page (gzipped into include/web_assets.h at build)
 include/fonts_*.h   Antonio + Barlow as 4-bit glyph tables (tools/make_fonts.py)
 ```
 
@@ -126,7 +142,8 @@ Same scheme as LövGlöd. One-off: `tools/generate-ota-key.sh` writes
 `v1.2.3-rc1` for beta. The workflow builds both boards, signs each binary, checks the
 signature against the key inside the binary, and publishes `firmware-<board>.bin/.json`
 plus a full flash image per board. Devices pick their own asset, verify sha256 and the RSA
-signature before switching partitions, and roll back if the new image doesn't get WiFi up
+signature before switching partitions, only accept a version newer than their own (the version
+is signed too, `manifest_sig`), and roll back if the new image doesn't get WiFi up
 within 10 minutes. No updates are installed automatically during a match.
 
 `OTA_DEFAULT_SOURCE` in `include/config.h` must name the GitHub repo the releases come from.
