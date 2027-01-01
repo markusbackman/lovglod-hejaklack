@@ -69,15 +69,11 @@ when they happened in the arena, so SHL's own lag comes off the delay.
 ## Admin page
 
 The page itself, the WiFi setup and the common API come from lovglod-core and are the same in
-LövGlöd. `web/product.js` and `src/admin.cpp` add what only a Hejaklack has: the face, its
-colour themes, its settings and the reaction buttons.
+LövGlöd. `web/product.js` and `src/admin.cpp` add what only a Hejaklack has: its
+settings and the reaction buttons.
 
-`http://hejaklack.local` runs the simulator's engine (`../face/js/face.js` and `life.js`, embedded at
-build time by `tools/embed_web.py`) with the device's state, so the preview matches the
-display. The layout follows LövGlöd's page: status, five themes, brightness and night
-brightness, sleep hours, TV delay, name, and a separate view that plays every reaction. All that is
-technical is folded away under "Avancerat": 180° rotation, OTA source and beta channel, statistics, a
-test mode that pushes a match state, debug log.
+`http://hejaklack.local` is modelled on LövGlöd's own page: same sections, rows and wording. Add
+something only when LövGlöd has no counterpart, and put anything technical under "Avancerat".
 
 JSON API (lovglod-core's `portal.cpp`; `/api/event` is in `src/admin.cpp`): `GET /api/state`, `POST /api/settings`, `POST /api/event
 {"name":"goalUs"}`, `POST /api/push {"live":{…}}` / `{"end":true}` (only with test mode

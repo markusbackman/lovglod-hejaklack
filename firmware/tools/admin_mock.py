@@ -6,7 +6,7 @@ without a board:
     python3 tools/admin_mock.py            → http://localhost:8766/
 
 Same files and the same JSON API as lovglod-core's portal.cpp plus src/admin.cpp. Settings, events and the
-test-mode push change the fake state, so the preview reacts like the device.
+test-mode push change the fake state, so the page reacts like the device.
 Standard library only.
 """
 import json
@@ -27,8 +27,6 @@ FILES = {
     "/admin.css": (CORE / "web/admin.css", "text/css; charset=utf-8"),
     "/admin.js": (CORE / "web/admin.js", "text/javascript; charset=utf-8"),
     "/product.js": (ROOT / "web/product.js", "text/javascript; charset=utf-8"),
-    "/life.js": (ROOT.parent / "face/js/life.js", "text/javascript; charset=utf-8"),
-    "/face.js": (ROOT.parent / "face/js/face.js", "text/javascript; charset=utf-8"),
 }
 T0 = time.time()
 THEMES = ["klassisk", "guld", "gront", "vitt", "visir"]
@@ -61,7 +59,7 @@ def state():
     return {
         "title": "Hejaklack", "host": "hejaklack.local", "boots": 42, "badBoots": 0, "goalDelayMax": 180,
         "fw": "0.1.0-dev", "board": "ESP32-S3-Touch-LCD-1.46 (mock)", "name": STATE["settings"]["name"],
-        "ip": "127.0.0.1", "rssi": -58, "uptime": int(time.time() - T0), "heap": 182000, "psram": 8100000,
+        "ip": "127.0.0.1", "ssid": "Mock", "rssi": -58, "uptime": int(time.time() - T0), "heap": 182000, "psram": 8100000,
         "time": int(time.time()), "timeSynced": True, "state": "Testläge" if STATE["push"] else "Mellan matcherna",
         "push": bool(STATE["push"]), "resetReason": "strömpåslag",
         "sensors": "touch ok · imu ok · g (0.01 -0.99 0.05) · rörelse 0.004 g · lutning 0.00 · står",

@@ -3,10 +3,8 @@ Packs our part of the admin page into the firmware. The page itself comes with
 lovglod-core.
 
     web/product.js       Hejaklack's own parts of the admin page
-    ../face/js/face.js   the face engine, shared with the simulator
-    ../face/js/life.js   its own life: moments, rim, countdown
 
-are gzipped into include/web_assets.h. Runs before every PlatformIO build
+is gzipped into include/web_assets.h. Runs before every PlatformIO build
 (extra_scripts = pre:...) and can be run by hand:  python3 tools/embed_web.py
 
 The header is only rewritten when the content changed, so an unchanged web
@@ -26,8 +24,6 @@ except NameError:                       # by hand
 ASSETS = [
     # (url,        source,                         content type,             symbol)
     ("/product.js", "web/product.js",              "text/javascript; charset=utf-8",        "PRODUCT_JS"),
-    ("/face.js",   "../face/js/face.js",           "text/javascript; charset=utf-8",        "FACE_JS"),
-    ("/life.js",   "../face/js/life.js",           "text/javascript; charset=utf-8",        "LIFE_JS"),
 ]
 
 
