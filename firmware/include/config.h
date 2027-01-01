@@ -22,6 +22,7 @@
 #define POLL_SCHEDULE_MS      (6UL * 60 * 60 * 1000)  // schedule + last result
 #define POLL_TABLE_MS         (3UL * 60 * 60 * 1000)  // league table
 #define SCHEDULE_RETRY_MIN_MS (5UL * 60 * 1000)       // first retry, doubles up to POLL_SCHEDULE_MS
+#define SCHEDULE_EMPTY_MAX_MS (60UL * 60 * 1000)      // longest wait when SHL has no next game
 #define POLL_LIVE_FALLBACK_MS (45UL * 1000)           // fallback poll while live
 #define RESULT_POLL_AFTER_MS  (2UL * 60 * 60 * 1000)  // poll played-games this long after puck drop
 #define RESULT_POLL_MS        (5UL * 60 * 1000)

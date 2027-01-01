@@ -244,11 +244,14 @@ static void refreshSchedule() {
                   nextOk ? (gNext.homeCode + "–" + gNext.awayCode).c_str() : "ingen",
                   resultOk ? gLast.summary.c_str() : Shl::lastError().c_str());
 
-    if (gDataOk) {
+    if (gDataOk && gNext.valid) {
         gScheduleRetryMs = 0;
         gNextScheduleFetch = millis() + POLL_SCHEDULE_MS;
     } else {
-        gScheduleRetryMs = gScheduleRetryMs ? min<uint32_t>(gScheduleRetryMs * 2, POLL_SCHEDULE_MS) : SCHEDULE_RETRY_MIN_MS;
+        // SHL sometimes answers with an empty schedule. Without a next game the
+        // match window never opens, so don't wait six hours to ask again.
+        const uint32_t cap = gDataOk ? SCHEDULE_EMPTY_MAX_MS : POLL_SCHEDULE_MS;
+        gScheduleRetryMs = min<uint32_t>(gScheduleRetryMs ? gScheduleRetryMs * 2 : SCHEDULE_RETRY_MIN_MS, cap);
         gNextScheduleFetch = millis() + gScheduleRetryMs;
     }
 }
