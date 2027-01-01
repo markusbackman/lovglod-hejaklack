@@ -1,6 +1,6 @@
 # Astro Fan character for Agent Buddy
 
-The Meshy astro fan as an [Agent Buddy](../../../agent-buddy) character: it sits on
+The Meshy astro fan as an Agent Buddy character: it sits on
 the desk display and reacts to what Claude Code, Copilot and Codex are doing. The
 pack is built here and imported into Agent Buddy, which ships only its own three
 characters.

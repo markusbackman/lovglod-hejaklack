@@ -2,7 +2,7 @@
 
 Product link: https://www.amazon.se/dp/B0DV3KM88S
 Waveshare page: https://www.waveshare.com/esp32-s3-touch-amoled-1.43.htm
-Drawings: waveshare_ESP32-S3-Touch-AMOLED-1.43-details-size.jpg (bare), waveshare_...-B-details-size.jpg (metal case)
+Drawings: on the Waveshare page, for the bare version and for -B (metal case)
 
 ## Display, bare version (mm)
 - Glass/cover diameter: 46.00 (black bezel)
@@ -26,7 +26,7 @@ Drawings: waveshare_ESP32-S3-Touch-AMOLED-1.43-details-size.jpg (bare), waveshar
 
 Product link: https://www.amazon.se/dp/B0CSSSYFYY
 Waveshare wiki: https://www.waveshare.com/wiki/ESP32-S3-LCD-1.28
-Files: waveshare_ESP32-S3-LCD-1.28-details-size.jpg, esp32-s3-lcd-1.28-3d/ (STEP, DWG, PDF drawing)
+Files (STEP, DWG, PDF drawing): on the Waveshare wiki page
 
 Measured from the STEP (glass front at z = 0) and the PDF drawing, in mm:
 - PCB: Ø36.5 round, with a tab for the USB-C extending to 21.1 from centre (39.5 total height), tab ~18.4 wide
@@ -44,7 +44,7 @@ Product link: https://www.amazon.se/dp/B0DSLJM8RQ (title doesn't say B or C, so 
 standard version with cover glass)
 Waveshare: https://www.waveshare.com/esp32-s3-touch-lcd-1.46b.htm (variants: 1.46 = cover glass,
 1.46B = no cover glass, 1.46C = widened cover glass)
-Files: esp32-s3-touch-lcd-1.46/with_cover (STEP + PDF, used), B_without_cover (STEP + PDF), drawing.pdf (schematic)
+Files (STEP and PDF with and without cover glass, schematic): from Waveshare
 
 Measured from the STEP (glass front at z = 0), in mm:
 - Cover glass (lens): Ø44.77, a small tab to 23.1 from centre on the USB side; viewing area Ø37.56
@@ -57,7 +57,7 @@ Measured from the STEP (glass front at z = 0), in mm:
 
 # The board actually bought (2026-12-13): ESP32-S3-Touch-LCD-1.46B (no cover glass)
 
-Confirmed by the owner against the spec. Files: esp32-s3-touch-lcd-1.46/B_without_cover (STEP + PDF).
+Confirmed by the owner against the spec. Files: Waveshare's STEP + PDF for the version without cover glass.
 Measured from the STEP (LCD front at 0), in mm:
 - LCD module (black border): Ø39.36; viewing area Ø37.36, active area Ø36.96
 - LCD flex tab below the circle: x -9.8 to 9.8, down to 23.12 from centre
