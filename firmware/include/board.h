@@ -3,7 +3,7 @@
 //  Pins and capabilities per board. Exactly one BOARD_* is defined by the
 //  PlatformIO environment.
 //
-//  ROTATED_DEFAULT: how the display sits in the figure (see ../README.md).
+//  ROTATED: how the display sits in the figure (see ../README.md).
 //  1.46: USB-C at the bottom, the panel's own orientation, no rotation.
 //  1.28: USB-C at the top, so the image is rotated 180°.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -15,7 +15,7 @@
 #define DISP_H            412
 #define HAS_TOUCH         1
 #define HAS_EXPANDER      1
-#define ROTATED_DEFAULT   false               // USB-C at the bottom of the visor
+#define ROTATED           false               // USB-C at the bottom of the visor
 
 #define PIN_LCD_CS        21
 #define PIN_LCD_SCK       40
@@ -46,7 +46,7 @@
 #define DISP_H            240
 #define HAS_TOUCH         0
 #define HAS_EXPANDER      0
-#define ROTATED_DEFAULT   true                // USB-C at the top of the visor
+#define ROTATED           true                // USB-C at the top of the visor
 
 #define PIN_LCD_DC        8
 #define PIN_LCD_CS        9

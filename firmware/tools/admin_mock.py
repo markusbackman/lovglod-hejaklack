@@ -33,8 +33,8 @@ THEMES = ["klassisk", "guld", "gront", "vitt", "visir"]
 STATE = {
     "settings": {
         "theme": "klassisk",
-        "brightness": 70, "nightBrightness": 15, "sleepFrom": 23, "sleepTo": 7, "rotated": True,
-        "scoreStrip": True, "goalDelayS": 35, "otaSource": "markusbackman/bjorkloven-hejaklack", "otaBeta": False,
+        "brightness": 70, "sleepFrom": 23, "sleepTo": 7,
+        "goalDelayS": 35, "otaSource": "markusbackman/bjorkloven-hejaklack", "otaBeta": False,
         "debugPush": False, "name": "", "statsLevel": 2,
     },
     "eventSeq": 0, "lastEvent": "", "push": None,

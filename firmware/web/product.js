@@ -29,14 +29,9 @@ export default {
 <select id="theme">${options(Object.entries(THEMES))}</select>
 <label for="sleepFrom">Sover mellan</label>
 <div class="grid2"><select id="sleepFrom" data-number>${hours}</select><select id="sleepTo" data-number aria-label="Sover till">${hours}</select></div>
-<label for="nightBrightness">Ljusstyrka när den sover <output data-for="nightBrightness" data-unit=" %" data-zero="släckt"></output></label>
-<input type="range" id="nightBrightness" min="0" max="60">
-<label class="check"><input type="checkbox" id="scoreStrip"> Ställning och matchklocka under ansiktet</label>
 <label for="brightness">Ljusstyrka <output data-for="brightness" data-unit=" %"></output></label>
 <input type="range" id="brightness" min="5" max="100">`,
-  advanced: `
-<label class="check"><input type="checkbox" id="rotated"> Displayen sitter med USB-C uppåt (vrid bilden 180°)</label>`,
-  fields: ['theme', 'sleepFrom', 'sleepTo', 'nightBrightness', 'scoreStrip', 'brightness', 'rotated'],
+  fields: ['theme', 'sleepFrom', 'sleepTo', 'brightness'],
 
   testTitle: 'Testa ansiktet',
   test: EVENTS.map(([title, ...list], i) => `
@@ -49,9 +44,6 @@ export default {
 .btns:first-child{margin-top:0}
 .btns button{margin:0;padding:8px;font-size:13px;letter-spacing:.02em;text-transform:none}`,
 
-  statusRows: ({ match: { table: t } }) => [
-    ['Tabellen', t ? `${t.pos}:a av ${t.teams} · ${t.points} p på ${t.played} matcher` : '—'],
-  ],
   deviceRows: (s, ui) => [
     ['Display', `${ui.esc(s.board)}, ${s.fps.toFixed(0)} bilder/s`],
     ['Sensorer', ui.esc(s.sensors)],

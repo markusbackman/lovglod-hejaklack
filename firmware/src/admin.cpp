@@ -73,11 +73,8 @@ void addState(JsonObject d, JsonObject match, JsonObject s) {
 
     s["theme"] = settings.theme;
     s["brightness"] = settings.brightness;
-    s["nightBrightness"] = settings.nightBrightness;
     s["sleepFrom"] = settings.sleepFrom;
     s["sleepTo"] = settings.sleepTo;
-    s["rotated"] = settings.rotated;
-    s["scoreStrip"] = settings.scoreStrip;
 }
 
 bool gThemeChanged = false, gLightChanged = false;
@@ -86,20 +83,16 @@ void takeSettings(JsonObjectConst b) {
     gThemeChanged = gLightChanged = false;
     if (b["theme"].is<const char *>() && findTheme(b["theme"])) { settings.theme = b["theme"].as<const char *>(); gThemeChanged = true; }
     if (b["brightness"].is<int>())      { settings.brightness = constrain(b["brightness"].as<int>(), 5, 100); gLightChanged = true; }
-    if (b["nightBrightness"].is<int>()) { settings.nightBrightness = constrain(b["nightBrightness"].as<int>(), 0, 100); gLightChanged = true; }
     if (b["sleepFrom"].is<int>())  settings.sleepFrom = constrain(b["sleepFrom"].as<int>(), 0, 23);
     if (b["sleepTo"].is<int>())    settings.sleepTo = constrain(b["sleepTo"].as<int>(), 0, 23);
-    if (b["scoreStrip"].is<bool>()) settings.scoreStrip = b["scoreStrip"];
-    if (b["rotated"].is<bool>())   { settings.rotated = b["rotated"]; Screen::setRotated(settings.rotated); Input::setRotated(settings.rotated); }
 }
 
 void applySettings() {
     if (gThemeChanged) Screen::setColors(settings.themeColors());
-    if (gLightChanged) Screen::setBrightness(settings.brightness, settings.nightBrightness);
+    if (gLightChanged) Screen::setBrightness(settings.brightness);
     Screen::withFace([](Face &f) {
         f.world.sleepFrom = settings.sleepFrom;
         f.world.sleepTo = settings.sleepTo;
-        f.world.scoreStrip = settings.scoreStrip;
     });
 }
 
