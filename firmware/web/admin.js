@@ -8,6 +8,9 @@ const face = new Face();
 let state = null;
 let lastSeq = -1;
 let dirty = false;           // the form has unsaved edits: don't overwrite from polls
+let theme = 'klassisk';      // the picked theme; `state` is replaced by every poll
+let colourRev = 0;           // bumped by every colour edit, so stale polls and replies can tell
+let coloursPending = false;  // a colour edit hasn't reached the device yet
 
 const EVENTS = [
   ['goalUs', 'Mål Löven'], ['goalThem', 'Mål motståndare'], ['shotUs', 'Skott Löven'], ['shotThem', 'Skott motståndare'],
@@ -69,8 +72,8 @@ function buildColours() {
     b.dataset.theme = key;
     b.innerHTML = `<span class="sw" style="background:${t.bg}"><i class="e1" style="background:${t.eye}"></i><i class="e2" style="background:${t.eye}"></i><i class="m" style="background:${t.mouth}"></i></span>${esc(t.name)}`;
     b.addEventListener('click', () => {
-      state.settings.theme = key; state.settings.customColors = false; $('customColors').checked = false;
-      applyColours(THEMES[key]); markThemes(); dirty = true;
+      theme = key; $('customColors').checked = false;
+      applyColours(THEMES[key]); coloursChanged();
     });
     th.appendChild(b);
   }
@@ -82,14 +85,35 @@ function buildColours() {
     $('roles').appendChild(l);
     inp.addEventListener('input', () => {
       COLORS[role] = inp.value; code.textContent = inp.value;
-      $('customColors').checked = true; markThemes(); dirty = true;
+      $('customColors').checked = true; coloursChanged();
     });
     pickers[role] = { inp, code };
   }
   $('customColors').addEventListener('change', () => {
-    if (!$('customColors').checked) applyColours(THEMES[state.settings.theme] || THEMES.klassisk);
-    markThemes(); dirty = true;
+    if (!$('customColors').checked) applyColours(THEMES[theme] || THEMES.klassisk);
+    coloursChanged();
   });
+}
+// Colours go to the display as they are picked, without the save button. The
+// short wait keeps a drag in the colour picker from writing flash on every step.
+function coloursChanged() {
+  markThemes();
+  colourRev++; coloursPending = true;
+  clearTimeout(coloursChanged.h); coloursChanged.h = setTimeout(sendColours, 300);
+}
+async function sendColours() {
+  const rev = colourRev;
+  const body = { theme, customColors: $('customColors').checked, colors: {} };
+  for (const role in pickers) body.colors[role] = pickers[role].inp.value;
+  try { await post('/api/settings', body); }
+  catch (e) { toast('Kunde inte ändra färgerna: ' + e.message); }
+  if (rev === colourRev) coloursPending = false;
+}
+function fillColours(s) {
+  theme = s.theme;
+  $('customColors').checked = s.customColors;
+  applyColours(s.customColors ? s.colors : (THEMES[theme] || THEMES.klassisk));
+  markThemes();
 }
 function applyColours(c) {
   setTheme(c);
@@ -97,7 +121,7 @@ function applyColours(c) {
 }
 function markThemes() {
   const custom = $('customColors').checked;
-  document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('on', !custom && b.dataset.theme === state.settings.theme));
+  document.querySelectorAll('[data-theme]').forEach(b => b.classList.toggle('on', !custom && b.dataset.theme === theme));
 }
 
 // ── settings form ───────────────────────────────────────────────────────────
@@ -114,22 +138,17 @@ function fillForm(s) {
     const el = $(id);
     if (el.type === 'checkbox') el.checked = !!s[id]; else el.value = s[id];
   }
-  $('customColors').checked = s.customColors;
   $('debugPush').checked = s.debugPush;
   $('pushBox').hidden = !s.debugPush;
-  applyColours(s.customColors ? s.colors : (THEMES[s.theme] || THEMES.klassisk));
-  markThemes(); showRanges();
+  showRanges();
 }
 function readForm() {
   const out = {};
   for (const id of FIELDS) { const el = $(id); out[id] = el.type === 'checkbox' ? el.checked : (el.type === 'range' || el.tagName === 'SELECT' ? +el.value : el.value); }
-  out.theme = state.settings.theme;
-  out.customColors = $('customColors').checked;
-  out.colors = {}; for (const role in pickers) out.colors[role] = pickers[role].inp.value;
   return out;
 }
 document.querySelectorAll('input,select').forEach(el => el.addEventListener('input', () => {
-  if (el.closest('#pushCard')) return;
+  if (el.closest('#pushCard') || el.id === 'customColors') return;
   dirty = true; showRanges();
   if (el.id === 'scoreStrip') face.setWorld({ scoreStrip: el.checked });
 }));
@@ -215,11 +234,13 @@ function render(s) {
 
 async function poll() {
   try {
+    const rev = colourRev, pending = coloursPending;
     const s = await (await fetch('/api/state')).json();
     const first = !state;
     state = s;
     clockOffset = s.time * 1000 - Date.now();
     if (first || !dirty) fillForm(s.settings);
+    if (first || (!pending && rev === colourRev)) fillColours(s.settings);
     feedWorld(s.world);
     render(s);
   } catch (e) {
