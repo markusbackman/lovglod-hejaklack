@@ -7,6 +7,8 @@
 #include "shl.h"
 #include "updater.h"
 #include "netcheck.h"
+#include "telemetry.h"
+#include "offlinelog.h"
 #include "request_guard.h"
 #include "web_assets.h"
 #include <WiFi.h>
@@ -55,6 +57,8 @@ label{display:block;margin:16px 0 6px;font-size:13px;font-weight:600;letter-spac
 label:first-child{margin-top:0}
 input,select{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--edge);border-radius:0;font:16px inherit;background:#fff}
 button{width:100%;min-height:48px;margin-top:20px;border:0;background:var(--g7);color:#fff;font:700 15px inherit;letter-spacing:.06em;text-transform:uppercase}
+.check{display:flex;gap:12px;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:15px;font-weight:400}
+.check input{flex:none;width:22px;min-height:22px;height:22px;margin:0}
 .note{font-size:14px;color:var(--mut)}
 )CSS";
 
@@ -93,11 +97,15 @@ String scanOptions() {
     if (gScanCache.length() && millis() - gScanAt < 30000) return gScanCache;
     const int n = WiFi.scanNetworks(false, false);
     String o = F("<option value=''>— välj nätverk —</option>");
-    for (int i = 0; i < n && i < 20; i++) {
+    int saved = -1;                          // strongest access point of the saved network
+    for (int i = 0; i < n; i++) {
         const String ssid = WiFi.SSID(i);
         if (!ssid.length()) continue;
+        if (ssid == settings.wifiSsid && (saved < 0 || WiFi.RSSI(i) > WiFi.RSSI(saved))) saved = i;
+        if (i >= 20) continue;
         o += "<option value='" + htmlEscape(ssid) + "'>" + htmlEscape(ssid) + "  (" + WiFi.RSSI(i) + " dBm)</option>";
     }
+    if (saved >= 0) OfflineLog::noteScannedAp(WiFi.BSSID(saved), WiFi.channel(saved), WiFi.RSSI(saved));
     WiFi.scanDelete();
     gScanCache = o;
     gScanAt = millis();
@@ -105,10 +113,16 @@ String scanOptions() {
 }
 
 void handleSetup() {
+    OfflineLog::notePortalOpened();
     String b = F("<form class=card method=post action=/save><label for=pick>Ditt WiFi</label><select id=pick name=pick>");
     b += scanOptions();
     b += F("</select><label for=ssid>…eller skriv namnet</label><input id=ssid name=ssid autocapitalize=none autocomplete=off>"
            "<label for=pass>Lösenord</label><input id=pass name=pass type=password autocomplete=current-password>"
+           // The hidden field tells "unticked" from a form without the box.
+           "<input type=hidden name=telef value=1><label class=check><input type=checkbox name=tele value=1");
+    if (settings.statsExtended) b += F(" checked");
+    b += F("><span>Skicka utökad driftstatistik till den som byggt Hejaklack: WiFi-signal, minne och "
+           "inställningar. Inget om ditt nät eller hem.</span></label>"
            "<button>Anslut</button><p class=note>Hejaklack behöver 2,4 GHz-WiFi. När den är ansluten når du "
            "inställningarna på <b>http://hejaklack.local</b>.</p></form>");
     server.send(200, "text/html; charset=utf-8", page(F("Välkommen"), F("Anslut till WiFi"), b));
@@ -119,8 +133,10 @@ void handleSave() {
     ssid.trim();
     if (!ssid.length()) ssid = server.arg("pick");
     if (!ssid.length()) { handleSetup(); return; }
+    if (ssid != settings.wifiSsid || server.arg("pass") != settings.wifiPass) OfflineLog::noteWifiChanged();
     settings.wifiSsid = ssid;
     settings.wifiPass = server.arg("pass");
+    if (server.hasArg("telef")) settings.statsExtended = server.hasArg("tele");
     settings.save();
     gSubmitted = true;
     server.send(200, "text/html; charset=utf-8",
@@ -276,6 +292,11 @@ void handleState() {
     o["nextInMin"] = Updater::msUntilCheck() / 60000;
     o["onTrial"] = status.otaOnTrial;
 
+    JsonObject te = d["stats"].to<JsonObject>();
+    te["level"] = !settings.statsBasic ? 0 : settings.statsExtended ? 2 : 1;
+    te["code"] = Telemetry::supportCode(settings.deviceId);
+    te["result"] = Telemetry::statusText();
+
     JsonObject sh = d["shl"].to<JsonObject>();
     sh["sse"] = status.sseLive;
     sh["frames"] = Shl::sseFrames();
@@ -313,6 +334,11 @@ void handleSettings() {
         String src = b["otaSource"].as<const char *>();
         src.trim();
         if (src != settings.otaSource) { settings.otaSource = src; settings.clearOtaFailures(); Updater::scheduleCheckIn(5000); }
+    }
+    if (b["statsLevel"].is<int>()) {
+        const int level = constrain(b["statsLevel"].as<int>(), 0, 2);
+        settings.statsBasic = level >= 1;
+        settings.statsExtended = level >= 2;
     }
     if (b["debugPush"].is<bool>()) settings.debugPush = b["debugPush"];
     settings.save();
@@ -365,6 +391,8 @@ void handlePush() {
 
 void handleRefresh()  { gRefresh = true; sendOk("Hämtar matchdata"); }
 void handleOtaCheck() { Updater::requestCheck(); sendOk("Söker efter uppdatering"); }
+// One full report now, whatever the setting says: the owner asked for help.
+void handleStatsSend() { Telemetry::requestSend(/*full=*/true); sendOk("Skickar status till support"); }
 void handleRestart()  { sendOk("Startar om"); delay(300); ESP.restart(); }
 void handleForget() {
     sendOk("WiFi glömt — startar om");
@@ -388,6 +416,10 @@ void handleDebug() {
     t += "Senaste ram: " + Shl::lastRawFrame() + "\n\n";
     t += "OTA: " + settings.otaSource + (settings.otaBeta ? " (beta)" : "") + " · " + Updater::lastResult() + "\n\n";
     t += NetCheck::report();
+    t += "\n" + OfflineLog::summary() + "\n\nDriftstatistik: " + Telemetry::statusText() + "\n";
+    if (Telemetry::lastTrace().length()) t += "Senaste försöket: " + Telemetry::lastTrace() + "\n";
+    if (Telemetry::lastCrash().length()) t += "Senaste kraschen: " + Telemetry::lastCrash() + "\n";
+    t += "Rapporten som den skulle se ut nu:\n" + Telemetry::preview() + "\n";
     reply(200, "text/plain; charset=utf-8", t);
 }
 
@@ -451,6 +483,7 @@ void registerRoutes() {
     route("/api/push",      HTTP_POST, Side::Station, handlePush);
     route("/api/refresh",   HTTP_POST, Side::Station, handleRefresh);
     route("/api/ota/check", HTTP_POST, Side::Station, handleOtaCheck);
+    route("/api/stats/send", HTTP_POST, Side::Station, handleStatsSend);
     route("/api/restart",   HTTP_POST, Side::Station, handleRestart);
     route("/api/forget",    HTTP_POST, Side::Station, handleForget);
     route("/api/debug",     HTTP_GET, Side::Station, handleDebug);
@@ -538,6 +571,7 @@ void serialLoop() {
         else if (path == "/api/push")      handlePush();
         else if (path == "/api/refresh")   handleRefresh();
         else if (path == "/api/ota/check") handleOtaCheck();
+        else if (path == "/api/stats/send") handleStatsSend();
         else if (path == "/api/restart")   handleRestart();
         else if (path == "/api/forget")    handleForget();
         else if (path == "/api/debug")     handleDebug();

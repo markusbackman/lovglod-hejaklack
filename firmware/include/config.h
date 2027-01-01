@@ -61,6 +61,13 @@
 #define OTA_VALIDATE_AFTER_MS    (3UL * 60 * 1000)
 #define OTA_VALIDATE_DEADLINE_MS (10UL * 60 * 1000)
 
+// ── Statistics ──────────────────────────────────────────────────────────────
+// Same health reports to the same fleet page as LövGlöd (telemetry in
+// lovglod-core). The key isn't secret, it only keeps random noise out.
+#define STATS_HOST    "lovglod-telemetri.lovglod.workers.dev"
+#define STATS_KEY     "lovglod-telemetri-1"
+#define STATS_PRODUCT "hejaklack"
+
 // ── Network ─────────────────────────────────────────────────────────────────
 #define AP_SSID_PREFIX          "Hejaklack-Setup"
 #define AP_PASSWORD             ""      // open network, simplest for a captive portal

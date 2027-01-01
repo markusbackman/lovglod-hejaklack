@@ -2,6 +2,7 @@
 #include "config.h"
 #include "board.h"
 #include <Preferences.h>
+#include <telemetry.h>
 
 Settings settings;
 static Preferences prefs;
@@ -28,6 +29,9 @@ void Settings::load() {
     otaBadVersion     = prefs.getString("otabadv", "");
     otaBadCount       = prefs.getUChar("otabadc", 0);
     otaPendingVersion = prefs.getString("otapend", "");
+    statsBasic        = prefs.getBool("telebas", true);    // same keys as LövGlöd
+    statsExtended     = prefs.getBool("tele", true);
+    deviceId          = prefs.getString("lampid", "");
     debugPush         = prefs.getBool("dbgpush", false);
     liveUuid          = prefs.getString("liveuuid", "");
     liveStart         = prefs.getULong("livestart", 0);
@@ -52,10 +56,10 @@ void Settings::load() {
     // The delay used to count from when SHL reported the goal; it now counts
     // from when it was scored, so an old value is too low. Raised once, like
     // LövGlöd does; lowering it afterwards sticks.
-    if (!delayArena) {
-        if (goalDelayS < GOAL_DELAY_DEFAULT_S) goalDelayS = GOAL_DELAY_DEFAULT_S;
-        save();
-    }
+    if (!delayArena && goalDelayS < GOAL_DELAY_DEFAULT_S) goalDelayS = GOAL_DELAY_DEFAULT_S;
+    const bool newId = deviceId.length() != 16;
+    if (newId) deviceId = Telemetry::newId();
+    if (!delayArena || newId) save();
 }
 
 void Settings::save() {
@@ -79,6 +83,9 @@ void Settings::save() {
     prefs.putString("otabadv", otaBadVersion);
     prefs.putUChar("otabadc", otaBadCount);
     prefs.putString("otapend", otaPendingVersion);
+    prefs.putBool("telebas", statsBasic);
+    prefs.putBool("tele", statsExtended);
+    prefs.putString("lampid", deviceId);
     prefs.putBool("dbgpush", debugPush);
     prefs.end();
 }

@@ -139,6 +139,7 @@ function fillForm(s) {
     if (el.type === 'checkbox') el.checked = !!s[id]; else el.value = s[id];
   }
   $('debugPush').checked = s.debugPush;
+  $('statsLevel').value = String(state.stats.level);
   $('pushBox').hidden = !s.debugPush;
   showRanges();
 }
@@ -148,7 +149,7 @@ function readForm() {
   return out;
 }
 document.querySelectorAll('input,select').forEach(el => el.addEventListener('input', () => {
-  if (el.closest('#pushCard') || el.id === 'customColors') return;
+  if (el.closest('#pushCard') || el.id === 'customColors' || el.id === 'statsLevel') return;
   dirty = true; showRanges();
   if (el.id === 'scoreStrip') face.setWorld({ scoreStrip: el.checked });
 }));
@@ -169,6 +170,10 @@ for (const [name, label] of EVENTS) {
   b.addEventListener('click', () => sendEvent(name));
   $('events').appendChild(b);
 }
+$('statsLevel').addEventListener('change', async () => {
+  try { await post('/api/settings', { statsLevel: Number($('statsLevel').value) }); toast('Sparat'); }
+  catch (e) { toast(e.message); }
+});
 $('debugPush').addEventListener('change', async () => {
   try { await post('/api/settings', { debugPush: $('debugPush').checked }); $('pushBox').hidden = !$('debugPush').checked; }
   catch (e) { toast(e.message); }
@@ -224,6 +229,10 @@ function render(s) {
     ['Igång sedan', ago(s.uptime)], ['Minne', `${Math.round(s.heap / 1024)} kB ledigt${s.psram ? ` · PSRAM ${Math.round(s.psram / 1024)} kB` : ''}`],
     ['Rendering', `${(s.renderUs / 1000).toFixed(1)} + ${(s.pushUs / 1000).toFixed(1)} ms · ${s.bands} band/ruta`],
     ['Sensorer', esc(s.sensors)], ['Senaste omstart', esc(s.resetReason)],
+  ]);
+  rows($('stats'), [
+    ['Kod för support', esc(s.stats.code)],
+    ['Senaste rapport', esc(s.stats.result)],
   ]);
   rows($('ota'), [
     ['Version', `v${esc(s.fw)}`],

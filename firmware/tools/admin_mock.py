@@ -34,7 +34,7 @@ STATE = {
         "scoreStrip": True, "goalDelayS": 35, "otaSource": "markusbackman/bjorkloven-hejaklack", "otaBeta": False,
         "debugPush": False, "name": "",
     },
-    "eventSeq": 0, "lastEvent": "", "push": None,
+    "eventSeq": 0, "lastEvent": "", "push": None, "statsLevel": 2,
 }
 
 
@@ -65,6 +65,7 @@ def state():
         "mood": "live" if STATE["push"] else "proud",
         "world": world(), "settings": STATE["settings"],
         "ota": {"result": "Senaste versionen körs", "checkedAt": int(time.time()) - 3600, "nextInMin": 660, "onTrial": False},
+        "stats": {"level": STATE["statsLevel"], "code": "4821-3907", "result": "Ingen rapport skickad än"},
         "shl": {"sse": bool(STATE["push"]), "frames": 0, "reconnects": 0, "httpErrors": 0, "error": ""},
     }
 
@@ -94,6 +95,7 @@ class H(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(n) or b"{}")
         s = STATE["settings"]
         if self.path == "/api/settings":
+            STATE["statsLevel"] = body.get("statsLevel", STATE["statsLevel"])
             for k, v in body.items():
                 if k == "colors":
                     s["colors"].update(v)
@@ -109,7 +111,7 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, "Testläget är av", "text/plain; charset=utf-8")
             STATE["push"] = None if body.get("end") else body.get("live")
             return self._send(200, json.dumps({"ok": True}))
-        if self.path in ("/api/refresh", "/api/ota/check", "/api/restart", "/api/forget"):
+        if self.path in ("/api/refresh", "/api/ota/check", "/api/restart", "/api/forget", "/api/stats/send"):
             return self._send(200, json.dumps({"ok": True, "msg": "Klart (mock)"}))
         self._send(404, "404", "text/plain")
 

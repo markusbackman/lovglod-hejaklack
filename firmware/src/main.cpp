@@ -32,6 +32,8 @@
 #include "shl.h"
 #include "updater.h"
 #include "netcheck.h"
+#include "telemetry.h"
+#include "offlinelog.h"
 #include "lovglod_core.h"
 #include "ota_pubkey.h"
 
@@ -58,6 +60,7 @@ static bool       gFetchNow     = true;
 static uint32_t   gNextScheduleFetch = 0, gScheduleRetryMs = 0;
 static uint32_t   gNextTableFetch = 0;
 static uint32_t   gNextLivePoll = 0, gNextResultPoll = 0;
+static bool       gPortalRetry = false;        // in the portal because saved WiFi didn't answer
 static uint32_t   gConnectStarted = 0, gPortalSince = 0, gNextTimeRetry = 0;
 static bool       gOtaOnTrial = false, gWifiEverUp = false;
 static bool       gUpdating = false;
@@ -506,6 +509,7 @@ static void beginConnect() {
     WiFi.persistent(false);
     WiFi.mode(WIFI_STA);
     WiFi.setHostname(DEVICE_HOSTNAME);
+    OfflineLog::beginConnect(settings.wifiSsid, gPortalRetry);
     WiFi.begin(settings.wifiSsid.c_str(), settings.wifiPass.c_str());
     gConnectStarted = millis();
     gState = AppState::Connecting;
@@ -513,12 +517,16 @@ static void beginConnect() {
 
 static void enterPortal(bool credentialsFailed) {
     Serial.printf("[wifi] %s — startar portalen\n", credentialsFailed ? "sparat WiFi svarar inte" : "inget WiFi sparat");
+    gPortalRetry = credentialsFailed;
+    if (credentialsFailed) OfflineLog::noteSetup();
     Portal::startAccessPoint();
     gPortalSince = millis();
     gState = AppState::Portal;
 }
 
 static void goOnline() {
+    OfflineLog::noteOnline();
+    gPortalRetry = false;
     Serial.printf("[wifi] ansluten, IP %s\n", WiFi.localIP().toString().c_str());
     gWifiEverUp = true;
     syncTime();
@@ -566,6 +574,7 @@ static void checkRollbackState() {
     // bootloader actually rejected a partition — a USB flash looks the same.
     if (esp_ota_get_last_invalid_partition() == nullptr) { settings.clearOtaPending(); return; }
     Serial.printf("[ota] %s rullades tillbaka\n", settings.otaPendingVersion.c_str());
+    Telemetry::event("ota_rollback", settings.otaPendingVersion);
     settings.noteOtaRollback(settings.otaPendingVersion);
 }
 
@@ -577,6 +586,7 @@ static void serviceOtaValidation() {
         if (esp_ota_mark_app_valid_cancel_rollback() != ESP_OK) return;
         gOtaOnTrial = status.otaOnTrial = false;
         settings.clearOtaPending();
+        Telemetry::event("ota_ok", FW_VERSION);
         Serial.println("[ota] kvitterad som frisk");
         return;
     }
@@ -617,17 +627,43 @@ public:
     void    clearFailures() override                    { settings.clearOtaFailures(); }
 };
 
+class SettingsStatsStore : public LovGlodCore::StatsStore {
+public:
+    bool     basic() const override         { return settings.statsBasic; }
+    bool     extended() const override      { return settings.statsExtended; }
+    String   id() const override            { return settings.deviceId; }
+    String   name() const override          { return settings.name; }
+    uint32_t boots() const override         { return settings.bootCount; }
+    uint32_t abnormalBoots() const override { return settings.abnormalBoots; }
+};
+
+// What only a Hejaklack has; the rest of the report is the same as LövGlöd's.
+static void statsFields(JsonObject r) {
+    r["board"]     = BOARD_NAME;
+    r["theme"]     = settings.customColors ? String("egna") : settings.theme;
+    r["bright"]    = settings.brightness;
+    r["goalDelay"] = settings.goalDelayS;
+    r["rotated"]   = settings.rotated;
+    r["fps"]       = (int)(Screen::stats().fps + 0.5f);
+    r["psram"]     = ESP.getFreePsram();
+}
+
 static void beginCore() {
     static SettingsOtaStore store;
+    static SettingsStatsStore stats;
     LovGlodCore::Product p = {};
     p.userAgent    = USER_AGENT;
     p.version      = FW_VERSION;
     p.otaPublicKey = OTA_PUBLIC_KEY_PEM;
     p.otaAsset     = OTA_ASSET_NAME;
     p.otaManifest  = OTA_MANIFEST_NAME;
+    p.statsHost    = STATS_HOST;
+    p.statsKey     = STATS_KEY;
+    p.statsProduct = STATS_PRODUCT;
     LovGlodCore::Hooks h = {};
     h.otaProgress = onOtaProgress;
-    LovGlodCore::begin(p, h, store, Serial);
+    h.statsFields = statsFields;
+    LovGlodCore::begin(p, h, store, Serial, &stats);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -644,6 +680,9 @@ void setup() {
     settings.load();
     beginCore();
     settings.noteBoot(esp_reset_reason() == ESP_RST_POWERON, resetWasAbnormal());
+    OfflineLog::begin(settings.bootCount, esp_reset_reason(), /*nightly=*/false);
+    Telemetry::event("boot");
+    Telemetry::checkCrashedInSend();
     checkRollbackState();
     status.otaOnTrial = gOtaOnTrial;
 
@@ -672,6 +711,7 @@ void loop() {
         case AppState::Connecting:
             if (WiFi.status() == WL_CONNECTED) goOnline();
             else if (millis() - gConnectStarted > WIFI_CONNECT_TIMEOUT_MS) {
+                OfflineLog::connectTimedOut();
                 WiFi.disconnect(true);
                 enterPortal(true);
             }
@@ -723,12 +763,14 @@ void loop() {
             }
             serviceShown();
             serviceOta();
+            Telemetry::loop(gInLiveWindow);      // last, and never during a match
             break;
 
         default:
             break;
     }
 
+    OfflineLog::loop(gInLiveWindow);
     syncWorld();
     delay(10);
 }

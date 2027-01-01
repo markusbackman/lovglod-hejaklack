@@ -27,6 +27,11 @@ struct Settings {
     uint8_t  otaBadCount;
     String   otaPendingVersion;   // installed, rebooting into it, not yet confirmed
 
+    // ── statistics (telemetry in lovglod-core) ──
+    bool     statsBasic;          // version, restarts, updates; once a day
+    bool     statsExtended;       // the whole health report, every 6 hours
+    String   deviceId;            // 16 hex, random, made on first boot
+
     // ── debug ──
     bool     debugPush;           // accept POST /api/push from the mock server
 

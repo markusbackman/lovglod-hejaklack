@@ -68,7 +68,8 @@ mode that pushes a match state, match data, OTA source and beta channel, debug l
 
 JSON API (`src/portal.cpp`): `GET /api/state`, `POST /api/settings`, `POST /api/event
 {"name":"goalUs"}`, `POST /api/push {"live":{…}}` / `{"end":true}` (only with test mode
-on), `POST /api/refresh`, `/api/ota/check`, `/api/restart`, `/api/forget`, `GET /api/debug`.
+on), `POST /api/refresh`, `/api/ota/check`, `/api/stats/send`, `/api/restart`, `/api/forget`,
+`GET /api/debug`.
 
 Work on the page without a board: `python3 tools/admin_mock.py` → http://localhost:8766/.
 
@@ -77,6 +78,14 @@ command per line, `<path> [json]`, reply `@<status> <body>`. For example
 `/api/event {"name":"goalUs"}` or `/api/state`. `/api/wifi {"ssid":"…","pass":"…"}` (serial
 only) does the setup page's job. Opening the port resets the board on some hosts, so keep
 one connection open rather than one per command.
+
+## Statistics
+
+Hejaklack sends the same health reports as LövGlöd to the same fleet page, marked
+`"product":"hejaklack"`: version, uptime, restarts and updates once a day (basic), or also
+name, signal, memory, settings and WiFi outages every six hours (extended, the default).
+Never during a match, and nothing that points out the home: no network name, IP or MAC. The
+choice is on the setup page and the admin page, and the debug log shows the exact report.
 
 ## How it's built
 
@@ -91,7 +100,7 @@ src/input.cpp       SPD2010 touch → tap/long press; QMI8658 → lift, put down
 src/portal.cpp      captive portal, admin page, JSON API
 src/settings.cpp    NVS
 lovglod-core        shared with LövGlöd (github.com/markusbackman/lovglod-core): SHL API + live stream,
-                    signed self-update, network check, admin page protection. Pinned in platformio.ini
+                    signed self-update, network check, statistics, admin page protection. Pinned in platformio.ini
 web/                admin page (gzipped into include/web_assets.h at build)
 include/fonts_*.h   Antonio + Barlow as 4-bit glyph tables (tools/make_fonts.py)
 ```

@@ -164,6 +164,19 @@ a{color:var(--g7);font-weight:700}
   <div class="row"><button class="gold" id="saveOta">Spara</button><button class="ghost" data-post="/api/ota/check">Sök efter uppdatering nu</button></div>
 </div>
 
+<h2>Hjälp och statistik</h2>
+<div class="card">
+  <table id="stats"></table>
+  <label for="statsLevel">Driftstatistik till den som byggt Hejaklack</label>
+  <select id="statsLevel">
+    <option value="2">Utökad: hela hälsorapporten var 6:e timme</option>
+    <option value="1">Grund: version, omstarter och uppdateringar en gång per dygn</option>
+    <option value="0">Av: skickar ingenting</option>
+  </select>
+  <div class="row"><button class="ghost" data-post="/api/stats/send">Skicka status till support</button></div>
+  <p class="note">Inget om ditt nät eller hem. Vad som skickas syns under Felsökning. Knappen skickar en hel rapport en gång, även om statistiken är av.</p>
+</div>
+
 <h2>System</h2>
 <div class="card">
   <div class="row" style="margin-top:0">
