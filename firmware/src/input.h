@@ -16,8 +16,7 @@ enum class Gesture : uint8_t {
 using Callback = void (*)(Gesture g);
 
 // Wire must already be started. Starts the task.
-void begin(Callback cb, bool rotated);
-void setRotated(bool rotated);
+void begin(Callback cb);
 
 float tilt();             // −1 … 1, sideways lean (0 when standing straight)
 bool  held();

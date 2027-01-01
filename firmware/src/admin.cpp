@@ -12,17 +12,6 @@ namespace {
 bool      gPushPending = false;
 PushState gPush;
 
-String hexColor(uint32_t c) {
-    char b[8];
-    snprintf(b, sizeof(b), "#%06lX", (unsigned long)(c & 0xFFFFFF));
-    return String(b);
-}
-bool parseHex(const char *s, uint32_t &out) {
-    if (!s || s[0] != '#' || strlen(s) != 7) return false;
-    char *end = nullptr;
-    out = strtoul(s + 1, &end, 16);
-    return end && *end == 0;
-}
 const char *netKey(Net n) {
     static const char *k[] = {"ok", "boot", "portal", "connecting", "nodata", "updating", "portalretry"};
     return k[(int)n];
@@ -83,47 +72,27 @@ void addState(JsonObject d, JsonObject match, JsonObject s) {
     });
 
     s["theme"] = settings.theme;
-    s["customColors"] = settings.customColors;
-    JsonObject cols = s["colors"].to<JsonObject>();
-    const uint32_t *cv = (const uint32_t *)&settings.colors;
-    for (int i = 0; i < COLOR_ROLES; i++) cols[COLOR_ROLE_KEYS[i]] = hexColor(cv[i]);
     s["brightness"] = settings.brightness;
-    s["nightBrightness"] = settings.nightBrightness;
     s["sleepFrom"] = settings.sleepFrom;
     s["sleepTo"] = settings.sleepTo;
-    s["rotated"] = settings.rotated;
-    s["scoreStrip"] = settings.scoreStrip;
 }
 
-bool gColorsChanged = false, gLightChanged = false;
+bool gThemeChanged = false, gLightChanged = false;
 
 void takeSettings(JsonObjectConst b) {
-    gColorsChanged = gLightChanged = false;
-    if (b["theme"].is<const char *>() && findTheme(b["theme"])) { settings.theme = b["theme"].as<const char *>(); gColorsChanged = true; }
-    if (b["customColors"].is<bool>()) { settings.customColors = b["customColors"]; gColorsChanged = true; }
-    if (b["colors"].is<JsonObjectConst>()) {
-        uint32_t *cv = (uint32_t *)&settings.colors;
-        for (int i = 0; i < COLOR_ROLES; i++) {
-            uint32_t c;
-            if (parseHex(b["colors"][COLOR_ROLE_KEYS[i]] | (const char *)nullptr, c)) cv[i] = c;
-        }
-        gColorsChanged = true;
-    }
+    gThemeChanged = gLightChanged = false;
+    if (b["theme"].is<const char *>() && findTheme(b["theme"])) { settings.theme = b["theme"].as<const char *>(); gThemeChanged = true; }
     if (b["brightness"].is<int>())      { settings.brightness = constrain(b["brightness"].as<int>(), 5, 100); gLightChanged = true; }
-    if (b["nightBrightness"].is<int>()) { settings.nightBrightness = constrain(b["nightBrightness"].as<int>(), 0, 100); gLightChanged = true; }
     if (b["sleepFrom"].is<int>())  settings.sleepFrom = constrain(b["sleepFrom"].as<int>(), 0, 23);
     if (b["sleepTo"].is<int>())    settings.sleepTo = constrain(b["sleepTo"].as<int>(), 0, 23);
-    if (b["scoreStrip"].is<bool>()) settings.scoreStrip = b["scoreStrip"];
-    if (b["rotated"].is<bool>())   { settings.rotated = b["rotated"]; Screen::setRotated(settings.rotated); Input::setRotated(settings.rotated); }
 }
 
 void applySettings() {
-    if (gColorsChanged) Screen::setColors(settings.activeColors());
-    if (gLightChanged) Screen::setBrightness(settings.brightness, settings.nightBrightness);
+    if (gThemeChanged) Screen::setColors(settings.themeColors());
+    if (gLightChanged) Screen::setBrightness(settings.brightness);
     Screen::withFace([](Face &f) {
         f.world.sleepFrom = settings.sleepFrom;
         f.world.sleepTo = settings.sleepTo;
-        f.world.scoreStrip = settings.scoreStrip;
     });
 }
 

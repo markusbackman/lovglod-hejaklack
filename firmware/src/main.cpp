@@ -462,7 +462,6 @@ static void syncWorld() {
         w.tilt = Input::tilt();
         w.sleepFrom = settings.sleepFrom;
         w.sleepTo = settings.sleepTo;
-        w.scoreStrip = settings.scoreStrip;
 
         w.next.valid = gNext.valid && gTimeSynced;
         if (w.next.valid) {
@@ -654,10 +653,9 @@ static void serviceOta() {
 // What only a Hejaklack has; the rest of the report is the same as LövGlöd's.
 static void statsFields(JsonObject r) {
     r["board"]     = BOARD_NAME;
-    r["theme"]     = settings.customColors ? String("egna") : settings.theme;
+    r["theme"]     = settings.theme;
     r["bright"]    = settings.brightness;
     r["goalDelay"] = settings.goalDelayS;
-    r["rotated"]   = settings.rotated;
     r["fps"]       = (int)(Screen::stats().fps + 0.5f);
     r["psram"]     = ESP.getFreePsram();
 }
@@ -706,12 +704,11 @@ void setup() {
     Expander::begin();
 
     if (!Screen::begin()) Serial.println("[boot] displayen startade inte — fortsätter utan");
-    Screen::setRotated(settings.rotated);
-    Screen::setBrightness(settings.brightness, settings.nightBrightness);
-    Screen::setColors(settings.activeColors());
+    Screen::setBrightness(settings.brightness);
+    Screen::setColors(settings.themeColors());
     Screen::withFace([](Face &f) { f.world.net = Net::Boot; });
 
-    Input::begin(onGesture, settings.rotated);
+    Input::begin(onGesture);
 
     delay(1200);                             // let the boot blink show
     if (settings.hasWifi()) beginConnect();

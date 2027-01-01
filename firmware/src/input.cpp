@@ -18,7 +18,6 @@
 namespace {
 
 Input::Callback gCb = nullptr;
-bool  gRotated = false;
 bool  gTouchOk = false;
 bool  gImuOk   = false;
 
@@ -135,7 +134,7 @@ void serviceTouch() {
         uint16_t x = 0, y = 0;
         bool down = false;
         if (tpRead(x, y, down) && down) {
-            if (gRotated) { x = DISP_W - 1 - x; y = DISP_H - 1 - y; }
+            if (ROTATED) { x = DISP_W - 1 - x; y = DISP_H - 1 - y; }
             gX = x; gY = y; gLastSeen = now;
             if (!gFinger) { gFinger = true; gLongFired = false; gDownAt = now; gX0 = x; gY0 = y; }
         }
@@ -256,7 +255,7 @@ void serviceImu(float dt) {
     // horizontal axis. The sensor's X runs along the display on both boards.
     const float g = sqrtf(gLp[0] * gLp[0] + gLp[1] * gLp[1] + gLp[2] * gLp[2]);
     float side = g > 0.3f ? (gLp[0] - gRest[0]) / g : 0;
-    if (gRotated) side = -side;
+    if (ROTATED) side = -side;
     const float dz = 0.12f;
     side = fabsf(side) < dz ? 0 : (side - copysignf(dz, side)) / (1 - dz);
     gTilt += (fmaxf(-1, fminf(1, side * 1.6f)) - gTilt) * fminf(1, dt / 0.2f);
@@ -275,9 +274,8 @@ void task(void *) {
 
 namespace Input {
 
-void begin(Callback cb, bool rotated) {
+void begin(Callback cb) {
     gCb = cb;
-    gRotated = rotated;
 #if HAS_TOUCH
     Expander::pulse(EXIO_TP_RST, 50);
     uint8_t ver[18];
@@ -291,7 +289,6 @@ void begin(Callback cb, bool rotated) {
     xTaskCreatePinnedToCore(task, "input", 4096, nullptr, 3, nullptr, 1);
 }
 
-void setRotated(bool rotated) { gRotated = rotated; }
 float tilt()     { return gTilt; }
 bool  held()     { return gHeld; }
 bool  hasTouch() { return gTouchOk; }

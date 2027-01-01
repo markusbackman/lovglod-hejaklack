@@ -36,9 +36,8 @@ struct Slot { volatile bool ready; uint8_t worker, buf; bool changed; };
 Slot              gSlots[BANDS];
 TaskHandle_t      gRenderTask = nullptr, gHelperTask = nullptr, gPushTask = nullptr;
 volatile uint16_t gSent = 0;
-bool              gFrameFull = true, gFrameRotated = true;   // this frame's, for all three
-bool              gRotated = true;
-uint8_t           gBright = BRIGHTNESS_DEFAULT, gNight = DIM_AT_NIGHT_PCT;
+bool              gFrameFull = true;   // this frame's, for all three
+uint8_t           gBright = BRIGHTNESS_DEFAULT;
 volatile bool     gForceFull = true;
 Screen::Stats     gStats = {};
 volatile uint32_t gEventSeq = 0;
@@ -58,7 +57,7 @@ void renderBands(Worker &w) {
         const uint8_t i = w.busy[0] ? 1 : 0;
         w.busy[i] = true;
         const int y = b * BAND_LINES, lines = min(BAND_LINES, DISP_H - y);
-        w.raster->renderBand(y, lines, w.buf[i], gFrameRotated);
+        w.raster->renderBand(y, lines, w.buf[i], ROTATED);
         const uint32_t h = hashBand(w.buf[i], DISP_W * lines);
         Slot &s = gSlots[b];
         s.worker = &w - gWorkers;
@@ -129,7 +128,6 @@ void renderTask(void *) {
         // wait for it so the next frame doesn't rewrite the list mid-band.
         gFrameFull = gForceFull;
         gForceFull = false;
-        gFrameRotated = gRotated;
         gHelper.shareFrame(gRaster);
         xTaskNotifyGive(gHelperTask);
         renderBands(gWorkers[0]);
@@ -142,7 +140,7 @@ void renderTask(void *) {
             Display::setBrightness(gBright, 800);
         }
         if (mood != shownMood) {                            // dim while asleep
-            if (mood == Mood::Sleep) Display::setBrightness(gNight, 3000);
+            if (mood == Mood::Sleep) Display::setBrightness(DIM_AT_NIGHT_PCT, 3000);
             else if (shownMood == Mood::Sleep) Display::setBrightness(gBright, 1200);
             shownMood = mood;
         }
@@ -209,18 +207,12 @@ void setColors(const Colors &c) {
     unlock();
 }
 
-void setBrightness(uint8_t pct, uint8_t nightPct) {
+void setBrightness(uint8_t pct) {
     gBright = pct;
-    gNight = nightPct;
     lock();
     const bool asleep = gFace.mood() == Mood::Sleep;
     unlock();
-    Display::setBrightness(asleep ? gNight : gBright, 400);
-}
-
-void setRotated(bool rotated) {
-    gRotated = rotated;
-    gForceFull = true;
+    Display::setBrightness(asleep ? DIM_AT_NIGHT_PCT : gBright, 400);
 }
 
 Stats stats() { return gStats; }

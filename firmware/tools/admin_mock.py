@@ -6,7 +6,7 @@ without a board:
     python3 tools/admin_mock.py            → http://localhost:8766/
 
 Same files and the same JSON API as lovglod-core's portal.cpp plus src/admin.cpp. Settings, events and the
-test-mode push change the fake state, so the preview reacts like the device.
+test-mode push change the fake state, so the page reacts like the device.
 Standard library only.
 """
 import json
@@ -27,20 +27,14 @@ FILES = {
     "/admin.css": (CORE / "web/admin.css", "text/css; charset=utf-8"),
     "/admin.js": (CORE / "web/admin.js", "text/javascript; charset=utf-8"),
     "/product.js": (ROOT / "web/product.js", "text/javascript; charset=utf-8"),
-    "/life.js": (ROOT.parent / "face/js/life.js", "text/javascript; charset=utf-8"),
-    "/face.js": (ROOT.parent / "face/js/face.js", "text/javascript; charset=utf-8"),
 }
 T0 = time.time()
 THEMES = ["klassisk", "guld", "gront", "vitt", "visir"]
 STATE = {
     "settings": {
-        "theme": "klassisk", "customColors": False,
-        "colors": {"bg": "#000000", "eye": "#FFFFFF", "mouth": "#FFD000", "mouthInside": "#124734",
-                   "tongue": "#2E9E6B", "blush": "#2E9E6B", "star": "#FFD000", "heart": "#2E9E6B",
-                   "accent": "#FFD000", "label": "#2E9E6B", "text": "#FFFFFF", "dim": "#7A7A7A",
-                   "confetti1": "#2E9E6B", "confetti2": "#FFD000", "confetti3": "#FFFFFF"},
-        "brightness": 70, "nightBrightness": 15, "sleepFrom": 23, "sleepTo": 7, "rotated": True,
-        "scoreStrip": True, "goalDelayS": 35, "otaSource": "markusbackman/bjorkloven-hejaklack", "otaBeta": False,
+        "theme": "klassisk",
+        "brightness": 70, "sleepFrom": 23, "sleepTo": 7,
+        "goalDelayS": 35, "otaSource": "markusbackman/bjorkloven-hejaklack", "otaBeta": False,
         "debugPush": False, "name": "", "statsLevel": 2,
     },
     "eventSeq": 0, "lastEvent": "", "push": None,
@@ -65,7 +59,7 @@ def state():
     return {
         "title": "Hejaklack", "host": "hejaklack.local", "boots": 42, "badBoots": 0, "goalDelayMax": 180,
         "fw": "0.1.0-dev", "board": "ESP32-S3-Touch-LCD-1.46 (mock)", "name": STATE["settings"]["name"],
-        "ip": "127.0.0.1", "rssi": -58, "uptime": int(time.time() - T0), "heap": 182000, "psram": 8100000,
+        "ip": "127.0.0.1", "ssid": "Mock", "rssi": -58, "uptime": int(time.time() - T0), "heap": 182000, "psram": 8100000,
         "time": int(time.time()), "timeSynced": True, "state": "Testläge" if STATE["push"] else "Mellan matcherna",
         "push": bool(STATE["push"]), "resetReason": "strömpåslag",
         "sensors": "touch ok · imu ok · g (0.01 -0.99 0.05) · rörelse 0.004 g · lutning 0.00 · står",
@@ -105,9 +99,7 @@ class H(BaseHTTPRequestHandler):
         s = STATE["settings"]
         if self.path == "/api/settings":
             for k, v in body.items():
-                if k == "colors":
-                    s["colors"].update(v)
-                elif k in s:
+                if k in s:
                     s[k] = v
             return self._send(200, json.dumps({"ok": True, "msg": "Sparat"}))
         if self.path == "/api/event":
