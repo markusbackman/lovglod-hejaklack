@@ -56,6 +56,7 @@ and links to Waveshare's own drawings and STEP files.
 |---|---|
 | `face/` | Browser simulator for the face: every mood, match event and sensor reaction, five colour themes (`face/index.html`, `face/gallery.html`) |
 | `firmware/` | ESP32-S3 firmware for both displays: SHL live data, the face, touch and motion, captive portal, admin page, signed OTA. See `firmware/README.md` |
+| `tools/produktfilm/` | The product video, rendered from the figure and the face, in widescreen and vertical. See its README |
 | `.github/workflows/` | CI builds both boards and renders the faces; tagging `v*` publishes a signed release |
 | `agent-character/astrofan/` | The figure as an Agent Buddy character pack (`build/astrofan.acpk`), rendered from the painted model. See its README |
 
