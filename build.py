@@ -13,7 +13,7 @@ Positions on the figure are in Meshy's model units (u, scaled by SCALE); hardwar
 Writes build/<display>/astro_fan_display.3mf (figure + cap) and prints wall checks.
 Run: .venv/bin/python build.py [lcd128|lcd146 ...]   (no argument: all displays)
 """
-import re, sys, zipfile, time, pathlib
+import json, re, sys, zipfile, time, pathlib
 import numpy as np
 import manifold3d as m3d
 from scipy.spatial import cKDTree
@@ -34,6 +34,7 @@ BAMBU_SETTINGS = HERE / "bambu_x2d_settings.json"
 #   usb:     "top" (90-degree plug, cable back into the neck channel) or "bottom"
 #            (straight plug pointing down, in a pocket under the display)
 #   usb_y:   USB-C receptacle centre, mm behind the glass front (bottom only)
+#   shoulder: board outline below the circle, (+-x, z) from centre (bottom only)
 DISPLAYS = {
     # 1.28" IPS 240x240, GC9A01, no touch. 1.55x: the visor (27.4 u tall) still frames the
     # 35.6 mm screen and the USB plug fits under the helmet top; 1.4x breaks the helmet.
@@ -44,13 +45,23 @@ DISPLAYS = {
     # module Ø39.36 (black border), VA Ø37.36, PCB Ø39.18; LCD flex tab x -9.8..9.8 down to
     # 23.12 from centre; USB-C centred, mouth 23.0 from centre, 4.7-8.8 behind the front;
     # header pins 11.06 deep. The window is the viewing area, Ø37.36; the lip rests ~1 mm on
-    # the black border.
+    # the black border. Below the circle the LCD and PCB are not round: they run in sloped
+    # shoulders down to the tab. A round slot catches those and holds the display ~3 mm too high.
+    # (17.05, -12.95) is the side button at (16.5, -12.6) plus ~0.6 mm, so the slot never presses it.
+    # The slope the display rests on runs from (13.82, -15.89) to (9.79, -20.35); the last
+    # point is the corner below it, 0.25 mm low so it stays clear.
     "lcd146": dict(name="Waveshare ESP32-S3-Touch-LCD-1.46B (no cover glass)", scale=1.7, slot_d=39.36,
                    tab_r=23.12, tab_w=19.6, glass_d=39.36, active_d=37.36, window_d=37.36, depth=11.1,
-                   usb="bottom", usb_y=6.75),
+                   usb="bottom", usb_y=6.75,
+                   shoulder=[(19.68, -0.64), (19.42, -3.82), (18.91, -6.31), (18.13, -8.74),
+                             (17.05, -12.95), (13.82, -15.89), (11.85, -18.16), (9.79, -20.35),
+                             (8.1, -22.1)]),
 }
 
 FIT = 0.3               # radial clearance board -> slot
+FLEX_W, FLEX_ROOM = 15.2, 0.8   # usb="bottom": room under the LCD flex (14.04 wide), so that the
+                        # shoulders carry the display and not the flex. Only this wide: the
+                        # neck is thin in front, and the full tab width left 0.65 mm of wall
 DEPTH_FIT = 0.6         # front/back play in slot (0.5 mm foam takes it up)
 LIP = 1.6               # lip thickness in front of the glass
 PLUG_H = 9.0            # 90-degree USB-C plug body above the receptacle mouth (usb="top")
@@ -72,6 +83,11 @@ DUCT_R = 30.0           # arc radius of the path centreline
 DUCT_THROUGH = (-22.94, 10.0)   # (y, z) in model units on the 45-degree line
 GROOVE_W, GROOVE_H = 6.0, 5.0   # cable groove in the underside (cables up to ~5 mm)
 CHANNEL_R = 7.5         # passes a straight USB-C overmold (12.4 x 6.5)
+BASE_DISC = (29.12, -26.97, 26.7, 9.13)   # x, y, radius, top of the base, model units
+# usb="bottom": the model's own USB port on the back is unused, so it's filled. Patch around it
+# (x0, x1, z0, z1 from the port centre, mm at 1.7x), filled from y = PORT_Y0 out to the surface.
+PORT_PATCH = (-10.2, 10.2, -5.2, 7.4)
+PORT_Y0 = -24.0
 MAGNET_D, MAGNET_H = 6.2, 3.2                  # 6 x 3 mm neodymium discs
 PIN_D, PIN_H, PIN_FIT = 4.0, 3.0, 0.4
 
@@ -80,7 +96,7 @@ def use_display(key):
     """Set the module-level geometry for one display."""
     global DISPLAY, OUT, SCALE, TAB_R, TAB_W, GLASS_D, ACTIVE_D, DISPLAY_DEPTH, WINDOW_D
     global CX, CZ, FACE_Y, VISOR_A, VISOR_B, CAP_Z, SLOT_FRONT, SLOT_BACK, SLOT_R, CAP_FRONT_Y
-    global CHANNEL_Y, PLUG, CHANNEL_PTS, PORT, PORT_Y, MAGNETS, PINS, USB_BOTTOM, PLUG_Y
+    global REST, CHANNEL_Y, PLUG, CHANNEL_PTS, PORT, PORT_Y, MAGNETS, PINS, USB_BOTTOM, PLUG_Y
     d = DISPLAY = DISPLAYS[key]
     OUT = HERE / "build" / key
     SCALE = d["scale"]
@@ -98,6 +114,12 @@ def use_display(key):
     CAP_FRONT_Y = SLOT_FRONT                # cap seam front plane: lip and brow stay on the figure
 
     USB_BOTTOM = d["usb"] == "bottom"
+    # How far below the slot centre the display comes to rest: FIT in a round slot, more on the
+    # sloped shoulders, which are FIT away measured square to the slope.
+    REST = FIT
+    if USB_BOTTOM:
+        (x0, z0), (x1, z1) = d["shoulder"][5], d["shoulder"][7]
+        REST = FIT * np.hypot(x0 - x1, z0 - z1) / (x0 - x1)
     if USB_BOTTOM:
         # straight plug pointing down from the USB mouth; the channel starts at its end and
         # runs back to the back port
@@ -123,6 +145,7 @@ def use_display(key):
 GREEN, YELLOW, BLACK, WHITE = "4", "8", "0C", "1C"
 STATE = {GREEN: 0, YELLOW: 1, BLACK: 2, WHITE: 3}
 CODE = [GREEN, YELLOW, BLACK, WHITE]
+CODE_NAME = {GREEN: "green", YELLOW: "yellow", BLACK: "black", WHITE: "white"}
 
 m3d.set_circular_segments(96)
 
@@ -229,6 +252,94 @@ def plug_duct(stride=1):
     return m3d.Manifold.batch_boolean(hulls, m3d.OpType.Add)
 
 
+def base_top():
+    """A flat disc that levels the top of the base. Meshy made it a shallow dome (15.5 mm high
+    in the middle, 14.7 at the rim, at 1.7x), which prints as wide, rough layer steps. Its top
+    is on a whole 0.2 mm layer."""
+    x, y, r, z = (v * SCALE for v in BASE_DISC)
+    z = np.ceil(z / 0.2 - 1e-6) * 0.2
+    c = 0.6    # bevel
+    return (cyl_z(x, y, r, z - 2.5, z - c)
+            + m3d.Manifold.cylinder(c, r, r - c).translate([x, y, z - c])), z
+
+
+def near_box(V, T, px, pz, b):
+    """Faces on the back of the figure with their centre in the box b around (px, pz)."""
+    C = V[T].mean(1)
+    return ((C[:, 0] > px + b[0]) & (C[:, 0] < px + b[1]) & (C[:, 2] > pz + b[2]) & (C[:, 2] < pz + b[3])
+            & (C[:, 1] > PORT_Y0))
+
+
+def port_fill(V, T, P):
+    """Replace the model's USB port (raised rim + shallow recess on the back) with plain body, for
+    usb="bottom". Returns (cutter, {colour: solid}): subtract the cutter, then add the solids.
+    The new surface is a smooth sheet through the body around the port, stiffer across than up, so
+    the ridges of the waist band run on. The band's stripes continue as parabolas."""
+    from scipy.interpolate import RBFInterpolator
+    px, pz = PORT["x"], PORT["z"]
+    (x0, x1, z0, z1), r = PORT_PATCH, 2.5
+    tri = V[T]
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    C = tri.mean(1) - [px, 0, pz]
+    near = ((n[:, 1] > 0.3 * np.linalg.norm(n, axis=1)) & (C[:, 1] > PORT_Y0)
+            & (C[:, 0] > x0 - 5) & (C[:, 0] < x1 + 5) & (C[:, 2] > z0 - 2) & (C[:, 2] < z1 + 2))
+    C = C[near]
+    ring = (C[:, 0] < x0) | (C[:, 0] > x1) | (C[:, 2] < z0) | (C[:, 2] > z1)
+    S = C[ring]
+    _, keep = np.unique((S[:, [0, 2]] / 0.5).round().astype(int), axis=0, return_index=True)
+    S, squash = S[keep], np.array([0.5, 1.0])
+    sheet = RBFInterpolator(S[:, [0, 2]] * squash, S[:, 1], smoothing=0.01)   # all points: a local fit creases
+
+    # closed height field over the patch, back to PORT_Y0
+    gx, gz = np.arange(x0 - 0.5, x1 + 0.51, 0.3), np.arange(z0 - 0.5, z1 + 0.51, 0.3)
+    nx, nz = len(gx), len(gz)
+    X, Z = (g.ravel() for g in np.meshgrid(gx, gz))
+    top = np.c_[X, sheet(np.c_[X, Z] * squash), Z]
+    bot = np.c_[X, np.full(len(X), PORT_Y0 - 0.02), Z]
+    i = (np.arange(nz - 1)[:, None] * nx + np.arange(nx - 1)).ravel()
+    up = np.r_[np.c_[i, i + nx, i + 1], np.c_[i + 1, i + nx, i + nx + 1]]
+    rim = np.r_[np.arange(nx), np.arange(1, nz) * nx + nx - 1, np.arange(nx - 2, -1, -1) + (nz - 1) * nx,
+                np.arange(nz - 2, 0, -1) * nx]
+    nxt, N = np.roll(rim, -1), len(X)
+    F = np.r_[up, up[:, ::-1] + N, np.c_[rim, nxt, nxt + N], np.c_[rim, nxt + N, rim + N]]
+    field = m3d.Manifold(m3d.Mesh(vert_properties=np.r_[top, bot].astype(np.float32), tri_verts=F.astype(np.uint32)))
+    assert field.status() == m3d.Error.NoError and field.volume() > 0, "port patch is not a solid"
+
+    def outline(grow, y0, y1):
+        q = r + grow
+        return m3d.Manifold.batch_hull([cyl_y(x, z, q, y0, y1) for x in (x0 + r, x1 - r) for z in (z0 + r, z1 - r)])
+
+    lab = np.array([STATE[c] for c in P], dtype=np.int64)
+    at_v = np.zeros((len(V), 4), bool)
+    box_f = near_box(V, T, px, pz, (x0 - 5, x1 + 5, z0 - 2, z1 + 2))
+    at_v[T[box_f].ravel(), np.repeat(lab[box_f], 3)] = True
+
+    def below(upper, lower, zr):
+        """Everything under the border between two stripes (in the height range zr), as a prism
+        along y. The curve leaves both sides of the patch with the height and slope the border
+        has there, so the stripes meet without a step."""
+        from scipy.interpolate import CubicHermiteSpline
+        v = V[at_v[:, STATE[upper]] & at_v[:, STATE[lower]]] - [px, 0, pz]
+        v = v[(v[:, 2] > zr[0]) & (v[:, 2] < zr[1]) & (v[:, 1] > PORT_Y0)]
+        xs, zs, ms = [], [], []
+        for x, q in ((x0, v[(v[:, 0] < x0 + 0.2) & (v[:, 0] > x0 - 4)]), (x1, v[(v[:, 0] > x1 - 0.2) & (v[:, 0] < x1 + 4)])):
+            m, c = np.polyfit(q[:, 0] - x, q[:, 2], 1)
+            xs.append(x), zs.append(c), ms.append(m)
+        x = np.linspace(x0, x1, 61)
+        z = CubicHermiteSpline(xs, zs, ms)(x)
+        print(f"port fill: {CODE_NAME[upper]}/{CODE_NAME[lower]} border {zs[0]:.2f} .. {z[30]:.2f} .. {zs[1]:.2f} mm from the port centre")
+        pts = np.r_[[[x0 - 1, zs[0] - ms[0]]], np.c_[x, z], [[x1 + 1, zs[1] + ms[1]], [x1 + 1, z0 - 5], [x0 - 1, z0 - 5]]]
+        return m3d.CrossSection([pts[::-1]]).extrude(60).rotate([90, 0, 0]).translate([0, 30, 0])
+
+    at = [px, 0, pz]
+    body = field ^ outline(0.02, PORT_Y0 - 1, 20)
+    yellow_down = below(GREEN, YELLOW, (4.0, 9.0))
+    white_down, green_down = below(YELLOW, WHITE, (0.5, 4.0)), below(WHITE, GREEN, (-4.0, 0.0))
+    parts = {YELLOW: (body ^ yellow_down) - white_down, WHITE: (body ^ white_down) - green_down,
+             GREEN: (body - yellow_down) + (body ^ green_down)}
+    return outline(0, PORT_Y0, 20).translate(at), {c: q.translate(at) for c, q in parts.items()}
+
+
 def cleaned_paint(V, T, P):
     """Meshy's paint with clean borders (see smooth_paint.py). Takes ~8 min, so it's cached
     in build/ and redone only when the source 3MF or smooth_paint.py changes."""
@@ -277,19 +388,30 @@ def build_one():
         paint_of[solid.original_id()] = (name, paint)
         return solid
 
+    disc, top_z = base_top()
+    model = model + tool("base_top", disc, BLACK)
+    print(f"base top levelled at z = {top_z:.2f} mm")
+    if USB_BOTTOM:
+        cutter, fills = port_fill(V, T, P)
+        model = model - cutter
+        for c, q in fills.items():
+            model = model + tool("port_fill_" + CODE_NAME[c], q, c)
+
     big = 400
     cap_region = box(-big, big, CAP_FRONT_Y, big, CAP_Z, big)
     tool("cap_seam", cap_region, None)
 
     visor = tool("visor", ellipse_y(CX, CZ, VISOR_A, VISOR_B, -120, FACE_Y), BLACK)
-    # The display settles to the bottom of the round slot (FIT larger than it): centred sideways,
-    # FIT low. The window sits on that resting position, not on the slot centre.
-    window = tool("window", cyl_y(CX, CZ - FIT, WINDOW_D / 2, FACE_Y - 2, SLOT_FRONT + 0.01), BLACK)
-    slot = tool("slot", m3d.Manifold.batch_hull([cyl_y(CX, CZ, SLOT_R, SLOT_FRONT, SLOT_BACK),
-                                                 cyl_y(CX, CAP_Z + 5, SLOT_R, SLOT_FRONT, SLOT_BACK)]), None)
+    # The display settles to the bottom of the slot (FIT larger than it): centred sideways,
+    # REST low. The window sits on that resting position, not on the slot centre.
+    window = tool("window", cyl_y(CX, CZ - REST, WINDOW_D / 2, FACE_Y - 2, SLOT_FRONT + 0.01), BLACK)
+    slot = tool("slot", m3d.Manifold.batch_hull(
+        [cyl_y(CX, CZ, SLOT_R, SLOT_FRONT, SLOT_BACK), cyl_y(CX, CAP_Z + 5, SLOT_R, SLOT_FRONT, SLOT_BACK)]
+        + [cyl_y(CX + side * x, CZ + z, FIT, SLOT_FRONT, SLOT_BACK)
+           for x, z in DISPLAY.get("shoulder", []) for side in (-1, 1)]), None)
     if USB_BOTTOM:
-        # tab below the circle, then the plug pocket straight under it
-        tab = box(CX - TAB_W / 2 - FIT, CX + TAB_W / 2 + FIT, SLOT_FRONT, SLOT_BACK, CZ - TAB_R - FIT, CZ)
+        # flex below the shoulders, then the plug pocket straight under it
+        tab = box(CX - FLEX_W / 2, CX + FLEX_W / 2, SLOT_FRONT, SLOT_BACK, CZ - TAB_R - FLEX_ROOM, CZ)
         sp = STRAIGHT_PLUG
         pocket = plug_box(PLUG["z1"] - PLUG["z0"]).rotate([90, 0, 0])   # length along z
         pocket = pocket.translate([CX, PLUG_Y + sp["back"], (PLUG["z0"] + PLUG["z1"]) / 2])
@@ -416,14 +538,25 @@ def checks(meshes, V0):
     for part, m in meshes.items():
         C = m["V"][m["T"]].mean(1)
         for name in sorted(set(m["src"]) - {"model", "cap_seam", "visor", "window", "port", "pins", ""}):
+            if name.startswith("port_fill") or name == "base_top":   # outer surface, not a cut
+                continue
             sel = m["src"] == name
             d, _ = tree.query(C[sel])
             at = C[sel][d.argmin()].round(1)
             print(f"  {part:6s} {name:13s} min {d.min():5.2f} mm  p1 {np.percentile(d, 1):5.2f}  at {at}")
 
 
+def cap_layers(height):
+    """Layer height profile for the cap, [z, h, z, h, ...] as Bambu Studio stores it: 0.2 mm on
+    the steep lower part, down to 0.08 mm towards the top, where the dome is nearly flat and
+    0.2 mm layers show as rings."""
+    return [0, 0.2, 0.2, 0.2, 0.40 * height, 0.2, 0.75 * height, 0.08, height, 0.08]
+
+
 def write_3mf(meshes, settings, blockers=None):
-    """Bambu project: one object per part. A part with a blocker gets it as a second volume
+    """Bambu project: one object per part, each on its own plate. The prime tower needs all
+    objects on a plate to have the same layer heights, and the cap has its own (cap_layers).
+     A part with a blocker gets it as a second volume
     (subtype support_blocker) in the same object, sharing the object's placement."""
     blockers = blockers or {}
 
@@ -474,8 +607,8 @@ def write_3mf(meshes, settings, blockers=None):
             # both print upright: the figure on its base, the cap on its flat seam face
             lo, hi = meshes[name]["V"].min(0), meshes[name]["V"].max(0)
             # X2D: the second nozzle can't reach x < 20.5, and tree supports spread ~13 mm left of
-            # the figure, so it sits right of centre (figure x 46-154, cap 170-241 on the 256 plate)
-            px = 100 if name == "figure" else 205
+            # the figure. Plate 2 starts 1.2 plate widths to the right of plate 1.
+            px = 120 if name == "figure" else 1.2 * 256 + 128
             tr = f"1 0 0 0 1 0 0 0 1 {px-(lo[0]+hi[0])/2:.3f} {128-(lo[1]+hi[1])/2:.3f} {-lo[2]:.3f}"
             build.append(f'<item objectid="{obj_id}" p:UUID="{obj_id:08x}-b1ec-4553-aec9-835e5b724bb4" transform="{tr}" printable="1"/>')
             cfg.append(f'<object id="{obj_id}"><metadata key="name" value="{name}"/><metadata key="extruder" value="1"/>'
@@ -492,17 +625,23 @@ def write_3mf(meshes, settings, blockers=None):
                    '<metadata name="BambuStudio:3mfVersion">2</metadata>\n'
                    '<metadata name="BambuStudio:MmPaintingVersion">1</metadata>\n'
                    f'<resources>\n{"".join(res)}\n</resources>\n<build>{"".join(build)}</build>\n</model>\n')
-        # One plate holding every object. Bambu Studio's own projects always have it; without
+        hi, lo = meshes["cap"]["V"].max(0)[2], meshes["cap"]["V"].min(0)[2]
+        z.writestr("Metadata/layer_heights_profile.txt", f"object_id={list(meshes).index('cap') + 1}|"
+                   + ";".join(f"{v:.4f}" for v in cap_layers(hi - lo)) + "\n")
+        # A plate per object. Bambu Studio's own projects always have it; without
         # one, its command line crashes (plate count 0) right after loading the presets.
-        plate = ('<plate><metadata key="plater_id" value="1"/><metadata key="plater_name" value=""/>'
-                 '<metadata key="locked" value="false"/>'
-                 + "".join(f'<model_instance><metadata key="object_id" value="{oid}"/>'
-                           f'<metadata key="instance_id" value="0"/><metadata key="identify_id" value="{100 + k}"/>'
-                           '</model_instance>' for k, oid in enumerate(obj_ids))
-                 + '</plate><assemble></assemble>')
+        plate = ("".join(f'<plate><metadata key="plater_id" value="{k + 1}"/>'
+                         f'<metadata key="plater_name" value="{name}"/><metadata key="locked" value="false"/>'
+                         f'<model_instance><metadata key="object_id" value="{oid}"/>'
+                         f'<metadata key="instance_id" value="0"/><metadata key="identify_id" value="{100 + k}"/>'
+                         '</model_instance></plate>' for k, (name, oid) in enumerate(zip(meshes, obj_ids)))
+                 + '<assemble></assemble>')
         z.writestr("Metadata/model_settings.config",
                    '<?xml version="1.0" encoding="UTF-8"?>\n<config>' + "".join(cfg) + plate + "</config>\n")
-        z.writestr("Metadata/project_settings.config", settings)
+        project = json.loads(settings)
+        for k in ("wipe_tower_x", "wipe_tower_y"):      # one position per plate
+            project[k] = project[k][:1] * len(meshes)
+        z.writestr("Metadata/project_settings.config", json.dumps(project, indent=4))
     print("wrote", out)
     np.savez_compressed(OUT / "preview_meshes.npz",
                         **{f"{k}_{n}": v for n, m in meshes.items() for k, v in m.items() if k != "src"},

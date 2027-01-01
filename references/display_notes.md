@@ -65,3 +65,5 @@ Measured from the STEP (LCD front at 0), in mm:
 - USB-C: centred, x ±4.47, mouth 23.0 from centre, 4.69-8.81 deep
 - Deepest part: header pins, 11.06 deep (drawing says 9.0 without pins)
 - The build mounts it with the USB-C at the bottom, the panel's own orientation
+- Not round below the centre: LCD and PCB slope from about (±13.8, -15.9) to (±9.8, -20.35), up to
+  2.9 mm outside the Ø39.36 circle. A side button sticks out to (16.5, -12.6)

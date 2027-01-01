@@ -46,11 +46,14 @@ Each version folder has:
 - The visor dome is cut flat. A 1.6 mm black lip with a round window holds the display glass
   from the front: Ø33.4 window over the 1.28's Ø32.4 lit area, Ø37.36 window over the 1.46B's
   Ø37.36 viewing area (the lip rests about 1 mm on the LCD's black border, Ø39.36).
-  The display settles to the bottom of its round slot (0.3 mm larger than it): that centres it
-  sideways and leaves it 0.3 mm low, so the window is centred 0.3 mm below the slot centre, on
-  the display's resting position.
+  The display settles to the bottom of its slot (0.3 mm larger than it): that centres it
+  sideways and leaves it slightly low (1.28: 0.3 mm, 1.46B: 0.45 mm on its sloped shoulders), so
+  the window is centred that much below the slot centre, on the display's resting position.
 - The display drops into a vertical slot from the top, sized to the widest part (1.28: the
   Ø36.5 PCB, 8.5 deep; 1.46B: the Ø39.36 LCD, 11.7 deep for the pin header on the back).
+  The 1.46B isn't round at the bottom: its LCD and PCB slope down to the USB-C edge, and the slot
+  follows that outline (`shoulder` in `DISPLAYS`). The display rests on those slopes, clear of the
+  LCD flex and the side button.
 - **1.28: USB-C edge at the top**, so the firmware rotates the image 180°.
   **1.46B: USB-C edge at the bottom**, the panel's own orientation, no rotation.
 - The helmet top (above 62.4 model units, behind the brow) is a lift-off cap. Three 6×3 mm magnet pairs
@@ -65,7 +68,8 @@ Each version folder has:
   **underside of the base**. A 6 × 5 mm groove in the underside takes the cable to the back edge.
   The duct is the space the plug sweeps when it's pushed along that path, so the plug passes
   from either end. Walls are 3.1 mm or more, and the 45° ceiling prints without supports. The waist
-  port stays the model's original, closed recess: from there the route could only be nearly flat.
+  port isn't used (from there the route could only be nearly flat), so the build removes it:
+  `port_fill()` continues the body and the waist band's stripes across it.
 
 ## Paint cleanup (`smooth_paint.py`)
 
@@ -74,7 +78,8 @@ Meshy's paint has noisy borders (it's baked from a texture). The build cleans it
 - The base disc is all black.
 - **Shoes** are repainted from their geometry: a black sole (treads included), a white rim
   8.5 mm deep behind it, and a black upper. The geometry is smoothed first so the ribbing
-  on the sole edge doesn't affect the border.
+  on the sole edge doesn't affect the border. Black and white are split along the zero line of a
+  distance computed per vertex, not per triangle, so the rim's edges are smooth.
 - All other borders are blurred about 1.5 mm along the surface, and each triangle takes the
   strongest colour. Features under 3 mm wide (the ear rings) come from a 0.8 mm blur instead,
   so they survive. Specks under 4 mm² are absorbed.
@@ -138,8 +143,22 @@ showing the thinnest wall from each cut to the outside. Keep every value above a
 - 2026-12-13: the 3MF is now a complete Bambu project: full settings (`bambu_x2d_settings.json`)
   and a plate listing both objects. With Meshy's ~25 settings and no plate, Bambu Studio's
   command line crashed on it (segfault right after loading the presets).
+- 2027-01-01: the 1.46B slot follows the board's sloped shoulders. In the first printed fit test
+  the slot was round there and held the display about 3.3 mm too high.
+- 2027-01-01: lcd146 no longer has the unused USB port on the back.
+- 2027-01-01: after a first print: smooth shoe borders, a level base top (`base_top()`; Meshy's was
+  a ridged dome, 0.8 mm higher in the middle), and the cap on its own plate with layers going from
+  0.2 to 0.08 mm towards the top (`cap_layers()`), against rings on the helmet.
 
 ## Don't
+
+- Don't put the cap back on the figure's plate while it has its own layer heights: the prime tower
+  needs the same layer heights for everything on a plate.
+- Don't smooth the faint dimples on the helmet top by blurring the vertices: it was tried, and
+  left creases that look worse. Don't raise `wide` in `clean_paint` to 2.5 or more either: the
+  waist stripes shrink, and at 4 they break up.
+- Don't make the 1.46B slot round at the bottom, and check a new display against its whole STEP
+  outline, not only its diameter and tab.
 
 - Don't write the 3MF with Meshy's thin settings or without a `<plate>`: Bambu Studio's command
   line segfaults on it. Don't hand-edit `bambu_x2d_settings.json` either: with 4 filaments the

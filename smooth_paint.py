@@ -118,11 +118,15 @@ def smooth_geometry(V, T, sigma):
     return heat_solve(V, T, sigma, V)
 
 
-def shoe_bands(V, T, labels, black, white, soles, rim=(1.5, 8.5), depth=18.0):
+def shoe_bands(V, T, labels, black, white, soles, rim=(1.5, 8.5), depth=18.0, edge=1.2):
     """Repaint each shoe from its geometry: black sole face, a white rim band of fixed width
-    behind it, black upper. soles: list of (x0, x1) ranges holding one sole each."""
+    behind it, black upper. soles: list of (x0, x1) ranges holding one sole each.
+    Also returns a value per vertex: mm inside the white rim (negative: black, nan: no shoe).
+    The borders are cut along its zero line, so they don't step along the triangles."""
     # measure on a smoothed copy so surface ribbing doesn't steer the borders
     C, N = face_frames(smooth_geometry(V, T, 1.5), T)
+    Vs = smooth_geometry(V, T, 3.0)      # smoother still, for the borders themselves
+    white_mm = np.full(len(V), np.nan)
     A = face_areas(V, T)
     labels = labels.copy()
     touched = np.zeros(len(T), bool)
@@ -145,22 +149,30 @@ def shoe_bands(V, T, labels, black, white, soles, rim=(1.5, 8.5), depth=18.0):
         # the shoe: within 3 mm of the outline. Stray green specks on the rim count too; the
         # trouser leg (and the fist resting nearby) sit deeper than the rim
         shoe = near & (out < 3.0) & (np.isin(labels, [black, white]) | (s > -rim[1] - 1))
-        inside = (out[shoe] < -0.3) & (s[shoe] > -rim[1])        # sole face, treads included
         idx = np.flatnonzero(shoe)
-        labels[idx] = black
-        rim_band = ~inside & (s[idx] > -rim[1])
-        labels[idx[rim_band]] = white
+        # White between two smooth surfaces: a plane rim[1] behind the sole, and a 45-degree cone
+        # around the sole outline. The cone crosses the rounded edge squarely; a limit on `out`
+        # alone runs along the shoe's side wall and wanders. Treads are inside it, so black.
+        vi = np.unique(T[idx])
+        sv = (Vs[vi] - cen) @ n
+        ov = (np.c_[(Vs[vi] - cen) @ e1, (Vs[vi] - cen) @ e2] @ eq[:, :2].T + eq[:, 2]).max(1)
+        white_mm[vi] = np.minimum(sv + rim[1], (ov - sv - edge) / np.sqrt(2))
+        labels[idx] = np.where(white_mm[T[idx]].mean(1) > 0, white, black)
         touched[idx] = True
-    return labels, touched
+    return labels, touched, white_mm
 
 
-def clean_paint(V, T, labels, black, white, small=0.8, big=1.5, thin_mm=3.0, log=print):
+def clean_paint(V, T, labels, black, white, small=0.8, big=1.5, thin_mm=3.0, wide=1.5, log=print):
     """Returns new (V, T, labels): border triangles are split along smooth border curves."""
-    F, fine = clean_labels(V, T, labels, black, white, small, big, thin_mm, log)
+    F, fine, white_mm = clean_labels(V, T, labels, black, white, small, big, thin_mm, log)
     # border curves: a wide blur on the bands, a narrow one where thin features and shoes are
     fine_v = np.zeros(len(V), bool)
     fine_v[T[fine].ravel()] = True
-    X = np.where(fine_v[:, None], label_fields(V, T, F, 4, 0.25), label_fields(V, T, F, 4, 1.0))
+    X = np.where(fine_v[:, None], label_fields(V, T, F, 4, 0.25), label_fields(V, T, F, 4, wide))
+    # shoes: black against white comes from the distance to the rim, not from blurred triangles
+    v = np.flatnonzero(~np.isnan(white_mm))
+    bw, share = X[v, black] + X[v, white], np.clip(0.5 + white_mm[v] / 6, 0, 1)
+    X[v, white], X[v, black] = bw * share, bw * (1 - share)
     V2, T2, L2 = split_along_borders(V, T, X)
     log(f"paint: {len(T2) - len(T)} triangles added along colour borders")
     return V2, T2, L2
@@ -221,7 +233,7 @@ def clean_labels(V, T, labels, black, white, small=0.8, big=2.5, thin_mm=3.0, lo
     from scipy.spatial import cKDTree
     labels = labels.copy()
     labels[V[T][:, :, 2].max(1) < 15.7] = black          # base disc
-    labels, shoes = shoe_bands(V, T, labels, black, white, soles=[(10, 38), (62, 90)])
+    labels, shoes, white_mm = shoe_bands(V, T, labels, black, white, soles=[(10, 38), (62, 90)])
     A = face_areas(V, T)
     Ls = smooth_labels(V, T, labels, 4, sigma=small, min_island=4.0)
     Lb = smooth_labels(V, T, labels, 4, sigma=big, min_island=4.0)
@@ -253,4 +265,4 @@ def clean_labels(V, T, labels, black, white, small=0.8, big=2.5, thin_mm=3.0, lo
     fine = shoes.copy()
     if thin.any():
         fine[near] = True
-    return absorb_islands(T, A, out, 4.0), fine
+    return absorb_islands(T, A, out, 4.0), fine, white_mm
