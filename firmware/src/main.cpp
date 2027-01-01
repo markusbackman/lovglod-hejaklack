@@ -233,7 +233,11 @@ struct NetCall {
         Serial.printf("[net] %s: ledigt %u, största block %u\n", what,
                       (unsigned)heap_caps_get_free_size(caps), (unsigned)heap_caps_get_largest_free_block(caps));
     }
-    ~NetCall() { Serial.printf("[net] %s: %lu ms\n", what, (unsigned long)(millis() - t0)); }
+    ~NetCall() {
+        const Screen::Stats s = Screen::stats();
+        Serial.printf("[net] %s: %lu ms, %.0f fps, bild %lu + %lu us\n", what, (unsigned long)(millis() - t0),
+                      s.fps, (unsigned long)s.renderUs, (unsigned long)s.pushUs);
+    }
 };
 
 static void refreshSchedule() {
@@ -719,6 +723,7 @@ void setup() {
 }
 
 void loop() {
+    Screen::loopAlive();
     Portal::loop();
     Portal::serialLoop();
     serviceOtaValidation();

@@ -41,6 +41,8 @@ uint8_t           gBright = BRIGHTNESS_DEFAULT;
 volatile bool     gForceFull = true;
 Screen::Stats     gStats = {};
 volatile uint32_t gEventSeq = 0;
+volatile uint32_t gLoopBeat = 0;       // millis() the last time loop() came round
+constexpr uint32_t LOOP_BUSY_MS = 100;
 volatile Ev       gLastEvent = Ev::Tap;
 
 uint32_t hashBand(const uint16_t *px, int n) {
@@ -155,8 +157,16 @@ void renderTask(void *) {
         // A frame that overran its slot makes vTaskDelayUntil return without
         // blocking, and this task outranks loop() on the same core: loop()
         // would never run again. Behind schedule, start over and yield anyway.
+        // Those 3 ms are all loop() gets on a heavy face, and a TLS handshake
+        // is seconds of pure computing: starved, it took so long that the
+        // server hung up after two minutes. So while loop() is busy, rest as
+        // long as the frame took.
         const TickType_t now = xTaskGetTickCount();
-        if (now - last >= period) { last = now; vTaskDelay(pdMS_TO_TICKS(3)); }
+        if (millis() - gLoopBeat > LOOP_BUSY_MS) {
+            const TickType_t work = pdMS_TO_TICKS((micros() - t0) / 1000) + 1;
+            vTaskDelay(max(work, work < period ? period - work : 0));
+            last = xTaskGetTickCount();
+        } else if (now - last >= period) { last = now; vTaskDelay(pdMS_TO_TICKS(3)); }
         else vTaskDelayUntil(&last, period);
     }
 }
@@ -214,6 +224,8 @@ void setBrightness(uint8_t pct) {
     unlock();
     Display::setBrightness(asleep ? DIM_AT_NIGHT_PCT : gBright, 400);
 }
+
+void loopAlive() { gLoopBeat = millis(); }
 
 Stats stats() { return gStats; }
 
