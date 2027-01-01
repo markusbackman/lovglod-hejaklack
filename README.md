@@ -68,7 +68,8 @@ Each version folder has:
   **underside of the base**. A 6 × 5 mm groove in the underside takes the cable to the back edge.
   The duct is the space the plug sweeps when it's pushed along that path, so the plug passes
   from either end. Walls are 3.1 mm or more, and the 45° ceiling prints without supports. The waist
-  port stays the model's original, closed recess: from there the route could only be nearly flat.
+  port isn't used (from there the route could only be nearly flat), so the build removes it:
+  `port_fill()` continues the body and the waist band's stripes across it.
 
 ## Paint cleanup (`smooth_paint.py`)
 
@@ -143,6 +144,7 @@ showing the thinnest wall from each cut to the outside. Keep every value above a
   command line crashed on it (segfault right after loading the presets).
 - 2027-01-01: the 1.46B slot follows the board's sloped shoulders. In the first printed fit test
   the slot was round there and held the display about 3.3 mm too high.
+- 2027-01-01: lcd146 no longer has the unused USB port on the back.
 
 ## Don't
 

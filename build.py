@@ -83,6 +83,10 @@ DUCT_R = 30.0           # arc radius of the path centreline
 DUCT_THROUGH = (-22.94, 10.0)   # (y, z) in model units on the 45-degree line
 GROOVE_W, GROOVE_H = 6.0, 5.0   # cable groove in the underside (cables up to ~5 mm)
 CHANNEL_R = 7.5         # passes a straight USB-C overmold (12.4 x 6.5)
+# usb="bottom": the model's own USB port on the back is unused, so it's filled. Patch around it
+# (x0, x1, z0, z1 from the port centre, mm at 1.7x), filled from y = PORT_Y0 out to the surface.
+PORT_PATCH = (-10.2, 10.2, -5.2, 5.7)
+PORT_Y0 = -24.0
 MAGNET_D, MAGNET_H = 6.2, 3.2                  # 6 x 3 mm neodymium discs
 PIN_D, PIN_H, PIN_FIT = 4.0, 3.0, 0.4
 
@@ -140,6 +144,7 @@ def use_display(key):
 GREEN, YELLOW, BLACK, WHITE = "4", "8", "0C", "1C"
 STATE = {GREEN: 0, YELLOW: 1, BLACK: 2, WHITE: 3}
 CODE = [GREEN, YELLOW, BLACK, WHITE]
+CODE_NAME = {GREEN: "green", YELLOW: "yellow", BLACK: "black", WHITE: "white"}
 
 m3d.set_circular_segments(96)
 
@@ -246,6 +251,68 @@ def plug_duct(stride=1):
     return m3d.Manifold.batch_boolean(hulls, m3d.OpType.Add)
 
 
+def port_fill(V, T, P):
+    """Replace the model's USB port (raised rim + shallow recess on the back) with plain body, for
+    usb="bottom". Returns (cutter, {colour: solid}): subtract the cutter, then add the solids.
+    The new surface is a smooth sheet through the body around the port, stiffer across than up, so
+    the ridges of the waist band run on. The band's stripes continue as parabolas."""
+    from scipy.interpolate import RBFInterpolator
+    px, pz = PORT["x"], PORT["z"]
+    (x0, x1, z0, z1), r = PORT_PATCH, 2.5
+    tri = V[T]
+    n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    C = tri.mean(1) - [px, 0, pz]
+    near = ((n[:, 1] > 0.3 * np.linalg.norm(n, axis=1)) & (C[:, 1] > PORT_Y0)
+            & (C[:, 0] > x0 - 5) & (C[:, 0] < x1 + 5) & (C[:, 2] > z0 - 2) & (C[:, 2] < z1 + 2))
+    C, col = C[near], P[near]
+    ring = (C[:, 0] < x0) | (C[:, 0] > x1) | (C[:, 2] < z0) | (C[:, 2] > z1)
+    S = C[ring]
+    _, keep = np.unique((S[:, [0, 2]] / 0.5).round().astype(int), axis=0, return_index=True)
+    S, squash = S[keep], np.array([0.5, 1.0])
+    sheet = RBFInterpolator(S[:, [0, 2]] * squash, S[:, 1], smoothing=0.01)   # all points: a local fit creases
+
+    # closed height field over the patch, back to PORT_Y0
+    gx, gz = np.arange(x0 - 0.5, x1 + 0.51, 0.3), np.arange(z0 - 0.5, z1 + 0.51, 0.3)
+    nx, nz = len(gx), len(gz)
+    X, Z = (g.ravel() for g in np.meshgrid(gx, gz))
+    top = np.c_[X, sheet(np.c_[X, Z] * squash), Z]
+    bot = np.c_[X, np.full(len(X), PORT_Y0 - 0.02), Z]
+    i = (np.arange(nz - 1)[:, None] * nx + np.arange(nx - 1)).ravel()
+    up = np.r_[np.c_[i, i + nx, i + 1], np.c_[i + 1, i + nx, i + nx + 1]]
+    rim = np.r_[np.arange(nx), np.arange(1, nz) * nx + nx - 1, np.arange(nx - 2, -1, -1) + (nz - 1) * nx,
+                np.arange(nz - 2, 0, -1) * nx]
+    nxt, N = np.roll(rim, -1), len(X)
+    F = np.r_[up, up[:, ::-1] + N, np.c_[rim, nxt, nxt + N], np.c_[rim, nxt + N, rim + N]]
+    field = m3d.Manifold(m3d.Mesh(vert_properties=np.r_[top, bot].astype(np.float32), tri_verts=F.astype(np.uint32)))
+    assert field.status() == m3d.Error.NoError and field.volume() > 0, "port patch is not a solid"
+
+    def outline(grow, y0, y1):
+        q = r + grow
+        return m3d.Manifold.batch_hull([cyl_y(x, z, q, y0, y1) for x in (x0 + r, x1 - r) for z in (z0 + r, z1 - r)])
+
+    def below(upper, lower):
+        """Everything under the border between two stripes, as a prism along y."""
+        side = (C[:, 0] < x0) | (C[:, 0] > x1)
+        a, b = C[side & (col == upper)], C[side & (col == lower)]
+        xs, zs = [], []
+        for x in np.r_[np.arange(x0 - 4.5, x0, 0.5), np.arange(x1 + 0.5, x1 + 5, 0.5)]:
+            u, l = a[abs(a[:, 0] - x) < 0.5][:, 2], b[abs(b[:, 0] - x) < 0.5][:, 2]
+            l = l[l < u.min() + 0.5] if len(u) else l   # green is above the band too
+            if len(u) and len(l):
+                xs.append(x), zs.append((u.min() + l.max()) / 2)
+        k = np.polyfit(np.square(xs), zs, 1)
+        x = np.linspace(x0 - 1, x1 + 1, 41)
+        pts = np.r_[np.c_[x, np.polyval(k, x * x)], [[x1 + 1, z0 - 5], [x0 - 1, z0 - 5]]]
+        print(f"port fill: {upper}/{lower} border at {k[1]:.2f} mm from the port centre")
+        return m3d.CrossSection([pts[::-1]]).extrude(60).rotate([90, 0, 0]).translate([0, 30, 0])
+
+    at = [px, 0, pz]
+    body = field ^ outline(0.02, PORT_Y0 - 1, 20)
+    white_down, green_down = below(YELLOW, WHITE), below(WHITE, GREEN)
+    parts = {YELLOW: body - white_down, WHITE: (body ^ white_down) - green_down, GREEN: body ^ green_down}
+    return outline(0, PORT_Y0, 20).translate(at), {c: q.translate(at) for c, q in parts.items()}
+
+
 def cleaned_paint(V, T, P):
     """Meshy's paint with clean borders (see smooth_paint.py). Takes ~8 min, so it's cached
     in build/ and redone only when the source 3MF or smooth_paint.py changes."""
@@ -293,6 +360,12 @@ def build_one():
         tools[name] = solid
         paint_of[solid.original_id()] = (name, paint)
         return solid
+
+    if USB_BOTTOM:
+        cutter, fills = port_fill(V, T, P)
+        model = model - cutter
+        for c, q in fills.items():
+            model = model + tool("port_fill_" + CODE_NAME[c], q, c)
 
     big = 400
     cap_region = box(-big, big, CAP_FRONT_Y, big, CAP_Z, big)
@@ -435,6 +508,8 @@ def checks(meshes, V0):
     for part, m in meshes.items():
         C = m["V"][m["T"]].mean(1)
         for name in sorted(set(m["src"]) - {"model", "cap_seam", "visor", "window", "port", "pins", ""}):
+            if name.startswith("port_fill"):   # outer surface, not a cut
+                continue
             sel = m["src"] == name
             d, _ = tree.query(C[sel])
             at = C[sel][d.argmin()].round(1)
