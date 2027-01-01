@@ -86,7 +86,7 @@ simulator).
 
 ## Data
 
-The same sources as the lamp in `../../björklöven-esp32` (`src/shl.cpp`): SHL's public
+The same sources as the lamp in [LövGlöd](https://github.com/markusbackman/lovglod) (`src/shl.cpp`): SHL's public
 API for the schedule and results, the live SSE stream for score, period, clock, state,
 shots and penalties. League position isn't fetched by the lamp yet; the firmware will
 need one more endpoint for the table card.

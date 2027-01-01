@@ -1,4 +1,22 @@
-# Björklöven astro fan with a round display face
+# Björklöven Hejaklack
+
+A 3D-printed IF Björklöven fan for your desk. Its face is a round ESP32-S3 display that follows
+the games live from SHL: it cheers, worries, celebrates goals, and sleeps at night.
+
+<img src="references/reference_2.png" alt="Concept image of the figure: a green and gold hockey fan waving, with a smiling face in the visor" width="420">
+
+*Concept image. The printed figure is built from the model in this repository.*
+
+A fan project, not affiliated with or endorsed by IF Björklöven.
+
+## Make your own
+
+1. Get the parts under [Parts](#parts).
+2. Build the print files with `build.py` (below) and print them: [Assembly](#assembly).
+3. Put the firmware on the display over USB: [firmware/README.md](firmware/README.md).
+4. Join the WiFi `Hejaklack-Setup-XXXX` with your phone and pick your network.
+
+## The figure
 
 The Meshy figure (`Meshy_AI_Cheerful Astro Fan.3mf`, with Bambu paint) with a round Waveshare
 ESP32-S3 display as the face. `build.py` builds one version per display:
@@ -13,7 +31,7 @@ ESP32-S3 display as the face. `build.py` builds one version per display:
 .venv/bin/python build.py lcd146     # one version
 ```
 
-(Python packages: numpy, scipy, trimesh, manifold3d, pyamg; gmsh to read the Waveshare STEP.)
+(Python packages: numpy, scipy, trimesh, manifold3d, pyamg.)
 
 The 3MF gets its print settings from `bambu_x2d_settings.json`: the full Bambu Studio 2.09 project
 settings for the X2D 0.4 nozzle, 0.20mm Standard, 4× Bambu PLA Basic in the paint colours (green,
@@ -29,8 +47,8 @@ Each version folder has:
 | `face_fit_test.stl` | Only the face: lip + display slot. Print it first and drop the display in |
 | `renders/` | Front/back/side/exploded views and a labelled cutaway |
 
-`references/` holds the colour reference images, Waveshare drawings and STEP files, and
-`display_notes.md` with all display dimensions.
+`references/` holds the colour reference images and `display_notes.md`, with all display dimensions
+and links to Waveshare's own drawings and STEP files.
 
 ## Software
 
@@ -136,6 +154,15 @@ adding an entry. Positions on the figure are in
 Meshy model units and follow `SCALE`; hardware sizes are absolute mm. The paint cleanup always
 runs at 1.7× (its numbers are tuned there) and is rescaled afterwards. The build prints a wall check
 showing the thinnest wall from each cut to the outside. Keep every value above about 1 mm.
+
+## Licence
+
+Code is [MIT](LICENSE). The 3D models and images are [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt), and
+the base figure was created with [Meshy](https://www.meshy.ai/) (CC BY 4.0). Fonts and display
+drivers have their own licences: see [LICENSES](LICENSES/README.md).
+
+IF Björklöven's name, crest and other trademarks are not covered by any of these licences. They
+belong to IF Björklöven.
 
 ## History
 

@@ -27,7 +27,7 @@ PAINT_SCALE = 1.7       # smooth_paint.py is tuned in mm at this scale; result i
 # Bambu Studio's command line crashes on a project that thin.
 BAMBU_SETTINGS = HERE / "bambu_x2d_settings.json"
 
-# One entry per display (STEP files + drawings in references/). All sizes in mm.
+# One entry per display (from Waveshare's STEP files, see references/display_notes.md). All sizes in mm.
 #   slot_d:  widest round part (board or cover glass); tab_r/tab_w: USB bump, from centre
 #   glass_d: what rests against the lip; window_d: opening in the lip
 #   depth:   glass front -> deepest part on the back

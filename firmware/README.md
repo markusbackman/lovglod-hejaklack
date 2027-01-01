@@ -2,7 +2,7 @@
 
 The face in the astro fan's visor, running on the Waveshare ESP32-S3 round displays. It
 follows IF Björklöven live from SHL, reacts to touch and to being picked up, and is set up
-with a phone. Same architecture as LövGlöd (`../../björklöven-esp32`): captive portal,
+with a phone. Same architecture as [LövGlöd](https://github.com/markusbackman/lovglod): captive portal,
 admin page, signed self-update from GitHub Releases, CI.
 
 | Board | Env | Display | Touch | Notes |
