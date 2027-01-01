@@ -19,6 +19,10 @@ const char *lastEvent();
 void setColors(const Colors &c);
 void setBrightness(uint8_t pct);
 
+// Called every time round loop(). When it stops coming, loop() is stuck in a
+// network call, and the animation gives it half the core until it is back.
+void loopAlive();
+
 // For the admin page.
 struct Stats { float fps; uint32_t renderUs, pushUs; uint16_t cmds; uint16_t bandsSent; bool overflow; };
 Stats stats();
