@@ -83,11 +83,17 @@ Meshy's paint has noisy borders (it's baked from a texture). The build cleans it
 - All other borders are blurred about 1.5 mm along the surface, and each triangle takes the
   strongest colour. Features under 3 mm wide (the ear rings) come from a 0.8 mm blur instead,
   so they survive. Specks under 4 mm² are absorbed.
+- **Sleeve stripes and ear rings** are redrawn from smooth curves fitted to the parts of the paint
+  that are right (`redraw_sleeves_and_ears`): Meshy's yellow runs past the raised stripe on the
+  waving arm, and the rings vary in width. The rings are 1.2 mm wide, the width of the raised bead.
+  A leftover yellow patch under each ear pad is painted green (`EAR_SPOTS`; empty it to get them back).
+- The yellow/green borders on the scarf, helmet stripe and waist are straightened
+  (`straighten_borders`), except at corners and ends.
 - Triangles on a colour border are **split along a smooth border line**, so borders are
   curves instead of triangle staircases. The mesh stays watertight (about 75k extra triangles).
 
 The result is cached as `build/paint_<hash>.npz` and redone only when the source 3MF or
-`smooth_paint.py` changes (about 1 minute). Close-ups: `build/lcd128/renders/paint_closeups.png`.
+`smooth_paint.py` changes (a few minutes). Close-ups: `build/lcd128/renders/paint_closeups.png`.
 
 ## Parts
 
@@ -149,6 +155,8 @@ showing the thinnest wall from each cut to the outside. Keep every value above a
 - 2027-01-01: after a first print: smooth shoe borders, a level base top (`base_top()`; Meshy's was
   a ridged dome, 0.8 mm higher in the middle), and the cap on its own plate with layers going from
   0.2 to 0.08 mm towards the top (`cap_layers()`), against rings on the helmet.
+- 2027-01-01: sleeve stripes and ear rings redrawn from fitted curves, scarf and helmet stripe
+  borders straightened, yellow patches under the ears painted green.
 
 ## Don't
 
@@ -174,7 +182,8 @@ showing the thinnest wall from each cut to the outside. Keep every value above a
   multigrid solver (pyamg); otherwise the solve stalls at about 0.3% error and tiny input
   differences repaint the shoes differently.
 - Don't use plane fits to straighten bands: the resting arm's sleeve touches the waist band,
-  and the planes put spikes into it.
+  and the planes put spikes into it. `redraw_sleeves_and_ears` avoids that by only painting
+  surface that faces away from the arm's axis; keep that test, or the stripes land on the ear pad.
 - Don't run a 3D voxel majority filter on the shoes: it eats the narrow heel rim.
 - Don't scale the 1.28 version below about 1.55×: at 1.4× the screen fills the visor, but the
   USB plug above the tab breaks through the top of the helmet.
