@@ -69,14 +69,15 @@ when they happened in the arena, so SHL's own lag comes off the delay.
 ## Admin page
 
 The page itself, the WiFi setup and the common API come from lovglod-core and are the same in
-LövGlöd. `web/product.js` and `src/admin.cpp` add what only a Hejaklack has: the face, the
-colours, its settings and the reaction buttons.
+LövGlöd. `web/product.js` and `src/admin.cpp` add what only a Hejaklack has: the face, its
+colour themes, its settings and the reaction buttons.
 
 `http://hejaklack.local` runs the simulator's engine (`../face/js/face.js` and `life.js`, embedded at
 build time by `tools/embed_web.py`) with the device's state, so the preview matches the
-display. From there: five themes or your own colour per role, brightness and night
-brightness, sleep hours, TV delay, 180° rotation, test buttons for every reaction, a test
-mode that pushes a match state, match data, OTA source and beta channel, debug log.
+display. The layout follows LövGlöd's page: status, five themes, brightness and night
+brightness, sleep hours, TV delay, name, and a separate view that plays every reaction. All that is
+technical is folded away under "Avancerat": 180° rotation, OTA source and beta channel, statistics, a
+test mode that pushes a match state, debug log.
 
 JSON API (lovglod-core's `portal.cpp`; `/api/event` is in `src/admin.cpp`): `GET /api/state`, `POST /api/settings`, `POST /api/event
 {"name":"goalUs"}`, `POST /api/push {"live":{…}}` / `{"end":true}` (only with test mode
@@ -111,7 +112,7 @@ src/screen.cpp      30 fps: bands rasterized on both cores, pushed in order by a
                     DMA runs; skips unchanged bands, night dimming
 src/display.cpp     esp_lcd panel setup and backlight; panel_spd2010.c / panel_gc9a01.c vendored (Apache-2.0)
 src/input.cpp       SPD2010 touch → tap/long press; QMI8658 → lift, put down, shake, knock, tilt
-src/admin.cpp       our part of the admin page's API: face state, colours, reactions, test mode
+src/admin.cpp       our part of the admin page's API: face state, theme, reactions, test mode
 src/settings.cpp    our own settings in NVS, on top of the shared ones
 lovglod-core        shared with LövGlöd (github.com/markusbackman/lovglod-core): SHL API + live stream,
                     signed self-update, network check, statistics, common settings, captive portal, admin

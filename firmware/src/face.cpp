@@ -13,11 +13,6 @@ static constexpr uint32_t G_FOREST = 0x124734, G_LIVE = 0x2E9E6B, G_PALE = 0x9FE
 static constexpr uint32_t GOLD = 0xFFD000, GOLD_WARM = 0xF8D12B, WHITE = 0xFFFFFF, BLACK = 0x000000,
                           CREAM = 0xFFF4D6;
 
-const char *const COLOR_ROLE_KEYS[COLOR_ROLES] = {
-    "bg", "eye", "mouth", "mouthInside", "tongue", "blush", "star", "heart",
-    "accent", "label", "text", "dim", "confetti1", "confetti2", "confetti3",
-};
-
 const Theme THEMES[] = {
     {"klassisk", "Klassisk",
      {BLACK, WHITE, GOLD, G_FOREST, G_LIVE, G_LIVE, GOLD, G_LIVE, GOLD, G_LIVE, WHITE, 0x7A7A7A, G_LIVE, GOLD, WHITE}},

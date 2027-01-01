@@ -636,7 +636,7 @@ static void serviceOta() {
 // What only a Hejaklack has; the rest of the report is the same as LövGlöd's.
 static void statsFields(JsonObject r) {
     r["board"]     = BOARD_NAME;
-    r["theme"]     = settings.customColors ? String("egna") : settings.theme;
+    r["theme"]     = settings.theme;
     r["bright"]    = settings.brightness;
     r["goalDelay"] = settings.goalDelayS;
     r["rotated"]   = settings.rotated;
@@ -690,7 +690,7 @@ void setup() {
     if (!Screen::begin()) Serial.println("[boot] displayen startade inte — fortsätter utan");
     Screen::setRotated(settings.rotated);
     Screen::setBrightness(settings.brightness, settings.nightBrightness);
-    Screen::setColors(settings.activeColors());
+    Screen::setColors(settings.themeColors());
     Screen::withFace([](Face &f) { f.world.net = Net::Boot; });
 
     Input::begin(onGesture, settings.rotated);

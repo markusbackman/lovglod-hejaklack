@@ -23,8 +23,6 @@ struct Colors {
     uint32_t bg, eye, mouth, mouthInside, tongue, blush, star, heart,
              accent, label, text, dim, confetti1, confetti2, confetti3;
 };
-constexpr int COLOR_ROLES = sizeof(Colors) / sizeof(uint32_t);
-extern const char *const COLOR_ROLE_KEYS[COLOR_ROLES];   // "bg", "eye", … as in face.js
 
 struct Theme { const char *key; const char *name; Colors c; };
 extern const Theme THEMES[];

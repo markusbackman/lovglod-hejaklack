@@ -34,11 +34,7 @@ T0 = time.time()
 THEMES = ["klassisk", "guld", "gront", "vitt", "visir"]
 STATE = {
     "settings": {
-        "theme": "klassisk", "customColors": False,
-        "colors": {"bg": "#000000", "eye": "#FFFFFF", "mouth": "#FFD000", "mouthInside": "#124734",
-                   "tongue": "#2E9E6B", "blush": "#2E9E6B", "star": "#FFD000", "heart": "#2E9E6B",
-                   "accent": "#FFD000", "label": "#2E9E6B", "text": "#FFFFFF", "dim": "#7A7A7A",
-                   "confetti1": "#2E9E6B", "confetti2": "#FFD000", "confetti3": "#FFFFFF"},
+        "theme": "klassisk",
         "brightness": 70, "nightBrightness": 15, "sleepFrom": 23, "sleepTo": 7, "rotated": True,
         "scoreStrip": True, "goalDelayS": 35, "otaSource": "markusbackman/bjorkloven-hejaklack", "otaBeta": False,
         "debugPush": False, "name": "", "statsLevel": 2,
@@ -105,9 +101,7 @@ class H(BaseHTTPRequestHandler):
         s = STATE["settings"]
         if self.path == "/api/settings":
             for k, v in body.items():
-                if k == "colors":
-                    s["colors"].update(v)
-                elif k in s:
+                if k in s:
                     s[k] = v
             return self._send(200, json.dumps({"ok": True, "msg": "Sparat"}))
         if self.path == "/api/event":
