@@ -78,7 +78,8 @@ Meshy's paint has noisy borders (it's baked from a texture). The build cleans it
 - The base disc is all black.
 - **Shoes** are repainted from their geometry: a black sole (treads included), a white rim
   8.5 mm deep behind it, and a black upper. The geometry is smoothed first so the ribbing
-  on the sole edge doesn't affect the border.
+  on the sole edge doesn't affect the border. Black and white are split along the zero line of a
+  distance computed per vertex, not per triangle, so the rim's edges are smooth.
 - All other borders are blurred about 1.5 mm along the surface, and each triangle takes the
   strongest colour. Features under 3 mm wide (the ear rings) come from a 0.8 mm blur instead,
   so they survive. Specks under 4 mm² are absorbed.
@@ -145,9 +146,17 @@ showing the thinnest wall from each cut to the outside. Keep every value above a
 - 2027-01-01: the 1.46B slot follows the board's sloped shoulders. In the first printed fit test
   the slot was round there and held the display about 3.3 mm too high.
 - 2027-01-01: lcd146 no longer has the unused USB port on the back.
+- 2027-01-01: after a first print: smooth shoe borders, a level base top (`base_top()`; Meshy's was
+  a ridged dome, 0.8 mm higher in the middle), and the cap on its own plate with layers going from
+  0.2 to 0.08 mm towards the top (`cap_layers()`), against rings on the helmet.
 
 ## Don't
 
+- Don't put the cap back on the figure's plate while it has its own layer heights: the prime tower
+  needs the same layer heights for everything on a plate.
+- Don't smooth the faint dimples on the helmet top by blurring the vertices: it was tried, and
+  left creases that look worse. Don't raise `wide` in `clean_paint` to 2.5 or more either: the
+  waist stripes shrink, and at 4 they break up.
 - Don't make the 1.46B slot round at the bottom, and check a new display against its whole STEP
   outline, not only its diameter and tab.
 
