@@ -4,6 +4,7 @@ import { Face, SIZE, MOODS, MOOD_LABELS, THEMES, setTheme } from './face.js';
 
 const T = new Date(); T.setHours(18, 0, 0, 0);
 const at = (h) => { const d = new Date(T); d.setHours(h, 0, 0, 0); return d; };
+const on = (mon, day, h) => new Date(T.getFullYear(), mon - 1, day, h);
 const daysAgo = n => { const d = new Date(T); d.setDate(d.getDate() - n); return d; };
 const inHours = h => new Date(+T + h * 3600000);
 
@@ -15,6 +16,8 @@ const BASE = {
     live: null, net: 'ok', held: false, tilt: 0,
 };
 const live = (over) => ({ opp: 'LHF', home: true, us: 1, them: 1, period: 2, clock: 600, state: 'ongoing', pp: null, ...over });
+
+const OT = o => live({ state: 'overtime', period: 4, clock: 100, ...o }), SO = o => live({ state: 'shootout', period: 5, clock: 0, ...o });
 
 // [section, caption, note, world patch, setup(face), seconds to advance]
 const SCENES = [
@@ -30,6 +33,44 @@ const SCENES = [
     ['Vaknar', 'rörelse i rummet', { now: at(2) }, f => f.event('motion', { dir: 1 }), 0.9],
     ['Sommaruppehåll', 'ingen nästa match', { next: null, last: { ...BASE.last, when: daysAgo(90) } }, null, 1],
 
+    ['Stunder mellan matcher'],
+    ['Ser dig', 'ler', {}, f => f.event('smile'), 1.6],
+    ['Blinkar', '', {}, f => f.event('wink'), 0.8],
+    ['Pucken', 'följer den, nickar iväg den', {}, f => f.event('puck'), 2.6],
+    ['Björklövet – landar', '', { now: on(5, 14, 12) }, f => f.event('leaf'), 4.6],
+    ['Björklövet – blåser', 'höst', { now: on(10, 7, 12) }, f => f.event('leaf'), 5.7],
+    ['Snöflingan', 'november–mars', { now: on(1, 15, 12) }, f => f.event('snow'), 3.4],
+    ['Nynnar', '', {}, f => f.event('hum'), 2.5],
+    ['Fika', 'helst kl. 9 och 14', {}, f => f.event('fika'), 2.2],
+    ['Fika – aah', '', {}, f => f.event('fika'), 6.4],
+    ['Drömmer om nästa match', '', {}, f => f.event('dream'), 3],
+    ['Tittut', '', {}, f => f.event('peek'), 2.6],
+    ['Heja Löven', 'halsduken', {}, f => f.event('scarf'), 2.3],
+    ['SM-guldet', 'sällsynt', {}, f => f.event('cup'), 3.5],
+    ['Berättar om vinsten', '', {}, f => f.event('retell'), 2],
+    ['Älskar Löven', '', {}, f => f.event('love'), 2.5],
+    ['Alltid Löven', 'även efter en förlust', { last: { ...BASE.last, won: false, us: 1, them: 3, when: at(13) } }, f => f.event('love'), 2.5],
+    ['God morgon', 'när natten är slut', { now: at(7.5) }, f => f.event('morning'), 4.5],
+    ['Hej!', 'någon är tillbaka', {}, f => f.event('hello'), 1.5],
+    ['Norrsken', 'sover och drömmer', { now: on(1, 16, 2) }, null, 4],
+
+    ['Mot nedsläpp'],
+    ['Läktaren fylls', '4 h kvar', { next: { ...BASE.next, start: inHours(4) } }, null, 1],
+    ['Läktaren fylls', '50 min kvar', { next: { ...BASE.next, start: inHours(0.84) } }, null, 1],
+    ['En kvart kvar', '', { next: { ...BASE.next, start: inHours(0.25) } }, f => { f._startAct('hop'); f._say('15 MIN KVAR!', 3.4); }, 1.2],
+    ['Uppvärmning', 'vågen går', { next: { ...BASE.next, start: inHours(0.15) } }, null, 2],
+    ['Här kommer Löven!', '2,5 min kvar', { next: { ...BASE.next, start: inHours(140 / 3600) } }, f => f.event('walkonIn'), 1.8],
+    ['Intåg', 'laget åker in', { next: { ...BASE.next, start: inHours(100 / 3600) } }, null, 5],
+    ['Sista halvminuten', 'grön linje', { next: { ...BASE.next, start: inHours(20 / 3600) } }, null, 4],
+    ['Nedräkning', '', { next: { ...BASE.next, start: inHours(7 / 3600) } }, null, 4],
+
+    ['Högtider'],
+    ['Lucia', '13 december', { now: on(12, 13, 9) }, null, 2],
+    ['Jul', '24–26 december', { now: on(12, 24, 15) }, null, 2],
+    ['Nyårsafton', 'champagne från 18', { now: on(12, 31, 20) }, null, 2],
+    ['Tio, nio …', '', { now: new Date(T.getFullYear(), 11, 31, 23, 59, 54) }, null, 2],
+    ['Gott nytt år', 'fyrverkeri', { now: new Date(T.getFullYear() + 1, 0, 1, 0, 0, 30) }, null, 3],
+
     ['Under matchen'],
     ['Nedsläpp', 'blicken på pucken', { live: live({ us: 0, them: 0, period: 1, clock: 0 }) }, f => f.event('faceoff'), 0.8],
     ['Match pågår', 'lika, följer pucken', { live: live() }, null, 1],
@@ -39,8 +80,29 @@ const SCENES = [
     ['Powerplay', 'motståndaren utvisad', { live: live({ pp: 'us' }) }, null, 1],
     ['Boxplay', 'Löven utvisade', { live: live({ pp: 'them' }) }, null, 1],
     ['Paus', '', { live: live({ state: 'intermission' }) }, null, 1],
-    ['Övertid', '', { live: live({ state: 'overtime', period: 4, clock: 100 }) }, null, 1],
-    ['Straffar', '', { live: live({ state: 'shootout', period: 5 }) }, null, 1],
+    ['Slutspurt, leder', 'guldregn', { live: live({ us: 2, period: 3, clock: 1150 }) }, null, 2],
+    ['Slutspurt, under', 'anfallsvågor', { live: live({ them: 2, period: 3, clock: 1150 }) }, null, 2],
+
+    ['Övertid och straffar'],
+    ['ÖVERTID!', 'tre av våra ut på isen', { live: OT({ clock: 0 }) }, null, 2.2],
+    ['ÖVERTID!', 'nästa mål vinner', { live: OT({ clock: 0 }) }, null, 4.4],
+    ['Övertid', 'dragkamp till hjärtslag', { live: OT() }, null, 1],
+    ['Övertid, vi trycker på', 'skotten flyttar ljuset', { live: OT({ clock: 240 }) }, f => { f.update(0.01); f.pressure = 1; }, 1],
+    ['Nerver', 'vågar inte titta', { live: OT() }, f => f.event('cantLook'), 1.4],
+    ['Nerver', 'kikar', { live: OT() }, f => f.event('cantLook'), 2.45],
+    ['Nerver', 'biter på vantarna', { live: OT() }, f => f.event('nails'), 2],
+    ['Nerver', 'snälla …', { live: OT() }, f => f.event('hope'), 2],
+    ['Övertidsmål', '', { live: OT({ us: 2 }) }, f => { f.update(0.01); f.event('goalUs', { weight: 1 }); }, 4.3],
+    ['Vinst i övertid', 'ljusen jagar runt', { live: OT({ us: 2 }) }, f => { f.update(0.01); f.world.live.state = 'decided'; f.update(0.01); f.event('finalWin'); }, 5],
+    ['Förlust i övertid', 'ljusen släcks ett efter ett', { live: OT({ them: 2 }) }, f => { f.update(0.01); f.world.live.state = 'decided'; f.update(0.01); f.event('finalLoss'); }, 4],
+    ['STRAFFAR!', 'ljuset släcks', { live: SO() }, null, 4],
+    ['Straffar', 'strålkastare, straffarna hittills', { live: SO() }, f => { f.update(0.01); f.acts = []; f.banner = null; f.kicks = [[1, 1], [0, 0], [1, 0], [0, 1], [1, 1]].map(([u, g]) => ({ us: !!u, goal: !!g, t: -99 })); }, 1],
+    ['Vår straff', 'på väg', { live: SO() }, f => { f.update(0.01); f.banner = null; f.event('shotUs'); }, 1.3],
+    ['Vår straff', 'räddad', { live: SO() }, f => { f.update(0.01); f.banner = null; f.event('shotUs'); }, 2.9],
+    ['Vår straff', 'mål', { live: SO() }, f => { f.update(0.01); f.event('goalUs'); }, 1.6],
+    ['Deras straff', 'räddad', { live: SO() }, f => { f.update(0.01); f.banner = null; f.event('shotThem'); }, 2.9],
+    ['Deras straff', 'mål, men det är inte över', { live: SO() }, f => { f.update(0.01); f.banner = null; f.event('goalThem'); }, 1.2],
+    ['Vinst på straffar', '', { live: SO({ us: 2 }) }, f => { f.update(0.01); f.acts = []; f.world.live.state = 'decided'; f.update(0.01); f.event('finalWin'); }, 5],
 
     ['Händelser'],
     ['Skott Löven', 'förväntansfull', { live: live() }, f => f.event('shotUs'), 0.9],
@@ -52,6 +114,9 @@ const SCENES = [
     ['Motståndarmål – suck', '3 s', { live: live({ them: 2 }) }, f => f.event('goalThem'), 3],
     ['Utvisning Löven', 'sur', { live: live({ pp: 'them' }) }, f => f.event('penaltyUs'), 1],
     ['Utvisning motståndare', 'flin', { live: live({ pp: 'us' }) }, f => f.event('penaltyThem'), 1],
+    ['Utvisningen avtjänad', 'inget insläppt', { live: live() }, f => f.event('penaltyKilled'), 2],
+    ['Klättrar i tabellen', '', {}, f => f.event('rankUp'), 2],
+    ['Tappar i tabellen', '', {}, f => f.event('rankDown'), 2],
     ['Periodslut', 'pust', { live: live({ state: 'intermission' }) }, f => f.event('periodEnd'), 1.2],
     ['Slutsignal – vinst', '', { live: live({ us: 3, them: 2, state: 'decided' }) }, f => f.event('finalWin'), 2],
     ['Segerdans', 'en halvtimme', { live: live({ us: 3, them: 2, state: 'decided' }) }, null, 5],
@@ -77,6 +142,8 @@ const SCENES = [
     ['System'],
     ['Startar', '', { net: 'boot' }, null, 1.2],
     ['Setup', 'inget wifi sparat', { net: 'portal' }, null, 1],
+    ['WiFi svarar inte', '', { net: 'portalretry' }, null, 1],
+    ['Första starten', 'ur kartongen', { net: 'portal' }, f => f.event('welcome'), 2.5],
     ['Ansluter', '', { net: 'connecting' }, null, 1],
     ['Ingen data', 'shl.se svarar inte', { net: 'nodata' }, null, 1],
     ['Uppdaterar', '', { net: 'updating', updateProgress: 0.62 }, null, 1],
@@ -90,7 +157,7 @@ for (const scene of SCENES) {
     const f = new Face();
     f.setWorld({ ...BASE, ...patch });
     f.t = 0.37;                                      // off the blink/glance schedule
-    f.nextBlink = 1e9; f.nextGlance = 1e9;           // no stray blinks in the stills
+    f.nextBlink = 1e9; f.nextGlance = 1e9; f.nextMoment = 1e9;           // no stray blinks in the stills
     f.update(0.016);
     if (setup) setup(f);
     for (let s = 0; s < secs; s += 1 / 60) f.update(1 / 60);

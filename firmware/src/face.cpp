@@ -1,4 +1,4 @@
-#include "face.h"
+#include "face_internal.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -6,8 +6,6 @@
 //  Port of ../face/js/face.js. Section order follows the JS.
 // ─────────────────────────────────────────────────────────────────────────────
 
-static constexpr float SIZE = 412.0f;
-static constexpr float KPI = 3.14159265f;
 static constexpr uint32_t RED = 0xF12D2D;   // LIVE, in every theme
 
 // ── themes (THEMES in face.js) ──────────────────────────────────────────────
@@ -40,18 +38,9 @@ const Theme *findTheme(const char *key) {
     return nullptr;
 }
 
-// ── math helpers ────────────────────────────────────────────────────────────
-static inline float clampf(float v, float a, float b) { return v < a ? a : (v > b ? b : v); }
-static inline float mix(float a, float b, float t) { return a + (b - a) * t; }
-static inline float easeIO(float t) { return t < 0.5f ? 2 * t * t : 1 - powf(-2 * t + 2, 2) / 2; }
-static inline float easeO(float t) { return 1 - powf(1 - t, 3); }
-static inline float easeI(float t) { return t * t * t; }
-static inline float bump(float t) { return sinf(clampf(t, 0, 1) * KPI); }
-static inline float wob(float t, float f = 1, float p = 0) { return sinf(t * f * 6.2832f + p); }
-
 // Deterministic per boot is fine; this only picks blinks and confetti.
 static uint32_t gRng = 0x9E3779B9;
-static float frand() {
+float frand() {
     gRng ^= gRng << 13; gRng ^= gRng >> 17; gRng ^= gRng << 5;
     return (gRng & 0xFFFFFF) / 16777216.0f;
 }
@@ -86,12 +75,12 @@ static void overlay(Pose &dst, const Pose &src, float k) {
 static const char *const MOOD_KEYS[] = {
     "idle", "sleep", "drowsy", "proud", "gloomy", "matchday", "walkon", "live", "leading", "trailing", "tense",
     "pp", "pk", "intermission", "overtime", "shootout", "victory", "defeat", "held",
-    "boot", "portal", "connecting", "nodata", "updating",
+    "boot", "portal", "connecting", "nodata", "updating", "warmup", "portalretry",
 };
 static const char *const MOOD_LABELS[] = {
     "Vardag", "Sover", "Sömnig", "Vann senast", "Förlorade senast", "Matchdag", "Intåg", "Match pågår",
     "Leder", "Ligger under", "Slutspurt", "Powerplay", "Boxplay", "Paus", "Övertid", "Straffar",
-    "Segerdans", "Förlust", "Upplyft", "Startar", "Setup", "Ansluter", "Ingen data", "Uppdaterar",
+    "Segerdans", "Förlust", "Upplyft", "Startar", "Setup", "Ansluter", "Ingen data", "Uppdaterar", "Uppvärmning", "WiFi svarar inte",
 };
 const char *moodKey(Mood m)   { return MOOD_KEYS[(int)m]; }
 const char *moodLabel(Mood m) { return MOOD_LABELS[(int)m]; }
@@ -99,6 +88,9 @@ const char *moodLabel(Mood m) { return MOOD_LABELS[(int)m]; }
 static const char *const EV_KEYS[] = {
     "goalUs", "goalThem", "penaltyUs", "penaltyThem", "shotUs", "shotThem", "faceoff", "periodEnd",
     "finalWin", "finalLoss", "tap", "longPress", "lift", "putDown", "shake", "motion", "yawn",
+    "smile", "wink", "puck", "leaf", "snow", "hum", "fika", "dream", "peek", "scarf", "cup", "retell", "love",
+    "morning", "hello", "walkonIn", "rankUp", "rankDown", "penaltyKilled", "welcome",
+    "overtimeStart", "shootoutStart", "cantLook", "nails", "hope",
 };
 const char *evKey(Ev e) { return EV_KEYS[(int)e]; }
 bool evFromKey(const char *key, Ev &out) {
@@ -123,7 +115,7 @@ Pose Face::moodPose(Mood m, float t) const {
             p.eyeY = 4 + wob(t, 0.12f) * 2;
             break;
         case Mood::Proud:
-            p.eyeHappy = 0.85f; p.eyeOpen = 0.9f; p.mouthCurve = 0.9f; p.mouthOpen = 0.25f; p.mouthW = 1.1f;
+            p.eyeOpen = 1; p.eyeH = 1.04f; p.squint = 0.22f; p.mouthCurve = 0.95f; p.mouthOpen = 0.28f; p.mouthW = 1.1f;
             p.eyeY = wob(t, 0.14f) * 2; p.blush = 0.6f;
             break;
         case Mood::Gloomy:
@@ -165,6 +157,10 @@ Pose Face::moodPose(Mood m, float t) const {
             p.eyeOpen = 0.95f; p.browL = p.browR = -0.25f; p.mouthCurve = -0.15f; p.mouthW = 0.75f; p.mouthWavy = 0.5f;
             p.lookX = wob(t, 0.6f) * 0.5f; p.sweat = 0.6f;
             break;
+        case Mood::Warmup:
+            p.eyeOpen = 1.05f; p.eyeH = 1.1f; p.mouthCurve = 0.9f; p.mouthOpen = 0.35f; p.mouthW = 1.1f; p.blush = 0.5f;
+            p.eyeY = fabsf(wob(t, 0.7f)) * -4; p.faceY = fabsf(wob(t, 0.7f)) * -4; p.lookX = wob(t, 0.2f) * 0.35f;
+            break;
         case Mood::Intermission:
             p.eyeOpen = 0.7f; p.squint = 0.2f; p.mouthCurve = 0.35f; p.mouthW = 0.85f;
             p.eyeY = 3 + wob(t, 0.12f) * 2; p.lookX = wob(t, 0.07f) * 0.2f;
@@ -198,6 +194,10 @@ Pose Face::moodPose(Mood m, float t) const {
             p.eyeOpen = 1; p.mouthCurve = 0.3f; p.mouthOpen = 0.15f; p.question = 1;
             p.lookX = wob(t, 0.3f) * 0.4f; p.lookY = -0.3f;
             break;
+        case Mood::PortalRetry:
+            p.eyeOpen = 0.85f; p.browL = p.browR = -0.28f; p.mouthCurve = -0.3f; p.mouthW = 0.75f; p.question = 1;
+            p.lookX = wob(t, 0.3f) * 0.4f; p.lookY = -0.3f;
+            break;
         case Mood::Connecting:
             p.eyeOpen = 1; p.mouthCurve = 0.3f; p.lookX = cosf(t * 4) * 0.7f; p.lookY = sinf(t * 4) * 0.5f;
             break;
@@ -214,29 +214,23 @@ Pose Face::moodPose(Mood m, float t) const {
 }
 
 // ── ACTS ────────────────────────────────────────────────────────────────────
-enum ActId : uint8_t {
-    A_BLINK, A_DOUBLE_BLINK, A_GLANCE, A_YAWN, A_GOAL_US, A_GOAL_THEM, A_PENALTY_US, A_PENALTY_THEM,
-    A_SHOT_US, A_SHOT_THEM, A_PERIOD_END, A_FACEOFF, A_FINAL_WIN, A_FINAL_LOSS,
-    A_TICKLE, A_HUG, A_LIFTED, A_PUT_DOWN, A_SHAKE, A_MOTION, A_WAKE, A_COUNT
-};
-struct ActDef { const char *name; float dur; uint8_t priority; };
-static const ActDef ACT_DEFS[A_COUNT] = {
+const ActDef ACT_DEFS[A_COUNT] = {
     {"blink", 0.16f, 0}, {"doubleBlink", 0.42f, 0}, {"glance", 1.6f, 0}, {"yawn", 2.4f, 2},
     {"goalUs", 9, 8}, {"goalThem", 4.5f, 8}, {"penaltyUs", 3, 5}, {"penaltyThem", 3, 5},
     {"shotUs", 2.6f, 2}, {"shotThem", 2.6f, 2}, {"periodEnd", 2.5f, 4}, {"faceoff", 2.2f, 4},
     {"finalWin", 3.5f, 9}, {"finalLoss", 5, 9},
     {"tickle", 1.1f, 6}, {"hug", 2.6f, 6}, {"lifted", 1.0f, 7}, {"putDown", 1.6f, 7},
     {"shake", 2.8f, 7}, {"motion", 2.6f, 3}, {"wake", 2.4f, 3},
+    {"smile", 3.6f, 1}, {"wink", 1.7f, 1}, {"puck", 6.8f, 1}, {"leaf", 7.6f, 1}, {"snow", 7, 1}, {"hum", 6.4f, 1},
+    {"fika", 8.6f, 1}, {"dream", 7.2f, 1}, {"peek", 4.8f, 1}, {"scarf", 7, 1}, {"cup", 8, 1}, {"retell", 6.4f, 1}, {"love", 6, 1},
+    {"morning", 7, 3}, {"hello", 3.4f, 3}, {"hop", 3.6f, 3}, {"walkonIn", 6, 4}, {"rankUp", 5, 4}, {"rankDown", 4, 4},
+    {"penaltyKilled", 3.4f, 5}, {"welcome", 14, 6},
+    {"overtimeStart", 6, 5}, {"shootoutStart", 6, 5}, {"soShotUs", 3.8f, 5}, {"soShotThem", 3.8f, 5}, {"soGoalUs", 4.8f, 8}, {"soGoalThem", 3.8f, 8},
+    {"cantLook", 6.2f, 1}, {"nails", 5, 1}, {"hope", 5.4f, 1},
 };
 
-// in-hold-out envelope used by glance/shot/motion
-static float hold(float u, float in, float outFrom) {
-    if (u < in) return easeO(u / in);
-    if (u > outFrom) return 1 - easeIO((u - outFrom) / (1 - outFrom));
-    return 1;
-}
-
 static Pose actPose(uint8_t id, float u, float s, float ax, float ay) {
+    if (id >= FIRST_MOMENT) return lifeActPose(id, u, s);
     Pose p = Pose::partial();
     switch (id) {
         case A_BLINK: p.eyeOpen = 1 - bump(u); break;
@@ -415,8 +409,12 @@ const char *Face::activeAct() const {
 
 void Face::event(Ev e, float arg) {
     World &w = world;
+    // Left alone for twenty minutes, and now somebody is here.
+    const bool back = mT - mLastTouch > 1200 && !w.live.valid;
+    if (e == Ev::Tap || e == Ev::LongPress || e == Ev::Lift || e == Ev::Motion) mLastTouch = mT;
     switch (e) {
         case Ev::GoalUs: {
+            if (inShootout()) { kicked(true, true); break; }
             const float weight = clampf(isnan(arg) ? 0.5f : arg, 0, 1);
             const float dur = mix(7, 22, weight);
             startAct(A_GOAL_US, weight, 0, dur);
@@ -424,15 +422,21 @@ void Face::event(Ev e, float arg) {
             mGoalFlash = true; mGoalT0 = mT + 0.7f; mGoalDur = dur - 0.7f; mGoalWeight = weight;
             break;
         }
-        case Ev::GoalThem:    startAct(A_GOAL_THEM); break;
+        case Ev::GoalThem:    if (inShootout()) kicked(false, true); else startAct(A_GOAL_THEM); break;
         case Ev::PenaltyUs:   startAct(A_PENALTY_US); break;
         case Ev::PenaltyThem: startAct(A_PENALTY_THEM); break;
-        case Ev::ShotUs:      startAct(A_SHOT_US); break;
-        case Ev::ShotThem:    startAct(A_SHOT_THEM); break;
-        case Ev::Faceoff:     startAct(A_FACEOFF); break;
+        case Ev::ShotUs:      if (inShootout()) { kicked(true, false); break; }
+                              mPressure = clampf(mPressure + 0.35f, -1, 1); startAct(A_SHOT_US); break;
+        case Ev::ShotThem:    if (inShootout()) { kicked(false, false); break; }
+                              mPressure = clampf(mPressure - 0.35f, -1, 1); startAct(A_SHOT_THEM); break;
+        case Ev::Faceoff:
+            if (w.live.valid && w.live.state == LiveState::Overtime) break;      // ÖVERTID! says it
+            startAct(A_FACEOFF); say("NEDSLÄPP!", 2.2f); break;
         case Ev::PeriodEnd:   startAct(A_PERIOD_END); break;
-        case Ev::FinalWin:    startAct(A_FINAL_WIN); spawn(180, 1, 1); break;
-        case Ev::FinalLoss:   startAct(A_FINAL_LOSS); break;
+        case Ev::FinalWin:    startAct(A_FINAL_WIN); spawn(180, 1, 1);
+                              if (extra()) say(mExtra == Mood::Shootout ? "VINST PÅ STRAFFAR!" : "VINST I ÖVERTID!", 9);
+                              break;
+        case Ev::FinalLoss:   startAct(A_FINAL_LOSS); if (extra()) say("SÅ NÄRA!", 6); break;
         case Ev::Tap:
             if (mCard != Card::None) nextCard();
             else { startAct(A_TICKLE); nextCard(0.9f); }
@@ -445,11 +449,36 @@ void Face::event(Ev e, float arg) {
             const bool asleep = isAsleep();
             mAwakeUntil = mT + 60;
             if (asleep) startAct(A_WAKE);
+            else if (back) { startAct(A_HELLO); say("HEJ!", 3.2f); break; }
             startAct(A_MOTION, isnan(arg) ? (frand() < 0.5f ? -1 : 1) : arg);
             break;
         }
         case Ev::Yawn: startAct(A_YAWN); break;
-        default: break;
+        // the face's own life (face_life.cpp)
+        case Ev::WalkonIn: startAct(A_WALKON_IN); say("HÄR KOMMER LÖVEN!", 5.8f); spawn(90, 0.6f, 1); break;
+        case Ev::Hello:    startAct(A_HELLO); say("HEJ!", 3.2f); break;
+        case Ev::Morning:  startAct(A_MORNING); say("GOD MORGON!", 6.6f); break;
+        case Ev::RankUp:
+        case Ev::RankDown: {
+            const bool up = e == Ev::RankUp;
+            char t[32];
+            if (w.table.valid) snprintf(t, sizeof(t), up ? "UPPE PÅ PLATS %d!" : "NERE PÅ PLATS %d", w.table.pos);
+            else snprintf(t, sizeof(t), up ? "UPPÅT!" : "NEDÅT");
+            startAct(up ? A_RANK_UP : A_RANK_DOWN);
+            say(t, up ? 4.8f : 3.8f);
+            if (up) spawn(40, 0.3f, 1);
+            break;
+        }
+        case Ev::PenaltyKilled: startAct(A_PENALTY_KILLED); say("BRA KÄMPAT!", 3.2f); break;
+        case Ev::Welcome:  startAct(A_WELCOME); say("HEJ!", 13.6f); spawn(140, 0.8f, 1); break;
+        case Ev::OvertimeStart: startAct(A_OVERTIME_START); say("ÖVERTID!", 5.6f); break;
+        case Ev::ShootoutStart: startAct(A_SHOOTOUT_START); say("STRAFFAR!", 5.6f); break;
+        case Ev::CantLook: startAct(A_CANT_LOOK); break;
+        case Ev::Nails:    startAct(A_NAILS); break;
+        case Ev::Hope:     startAct(A_HOPE); break;
+        default:                                           // a moment, asked for
+            if (e >= Ev::Smile && e <= Ev::Love) startAct(FIRST_MOMENT + ((int)e - (int)Ev::Smile));
+            break;
     }
 }
 
@@ -504,13 +533,13 @@ void Face::nextCard(float delay) {
 bool Face::isAsleep() const {
     const World &w = world;
     if (w.live.valid || w.held || w.net != Net::Ok || !w.now) return false;
-    if (mT < mAwakeUntil) return false;
+    if (mT < mAwakeUntil || staysUp()) return false;
     float h;
     localHour(w.now, &h);
     const bool inWindow = w.sleepFrom > w.sleepTo ? (h >= w.sleepFrom || h < w.sleepTo)
                                                   : (h >= w.sleepFrom && h < w.sleepTo);
     if (!inWindow) return false;
-    if (w.next.valid && w.next.start - w.now < 30 * 60) return false;
+    if (w.next.valid && w.next.start - w.now < 30 * 60 && w.next.start - w.now > -4 * 3600) return false;
     return true;
 }
 
@@ -519,6 +548,7 @@ Mood Face::deriveMood() const {
     switch (w.net) {
         case Net::Boot:       return Mood::Boot;
         case Net::Portal:     return Mood::Portal;
+        case Net::PortalRetry: return Mood::PortalRetry;
         case Net::Connecting: return Mood::Connecting;
         case Net::NoData:     return Mood::NoData;
         case Net::Updating:   return Mood::Updating;
@@ -545,8 +575,9 @@ Mood Face::deriveMood() const {
     if (!w.now) return Mood::Idle;
     if (w.next.valid) {
         const long s = (long)(w.next.start - w.now);
-        if (s > -60 && s < 15 * 60) return Mood::Walkon;
-        if (dayIndex(w.next.start) == dayIndex(w.now) && s > 0) return Mood::Matchday;
+        if (s > -WALKON_AFTER_S && s <= WALKON_S) return Mood::Walkon;
+        if (s > 0 && s <= WARMUP_S) return Mood::Warmup;
+        if (dayIndex(w.next.start) == dayIndex(w.now) && s > 0 && !isAsleep()) return Mood::Matchday;
     }
     if (isAsleep()) return Mood::Sleep;
     if (w.last.valid) {
@@ -554,6 +585,7 @@ Mood Face::deriveMood() const {
         if (w.last.won && age < 14 * 86400L) return Mood::Proud;
         if (!w.last.won && age < 12 * 3600L) return Mood::Gloomy;
     }
+    if (staysUp()) return Mood::Idle;
     const int h = localHour(w.now);
     if (h >= 22 || h < 8) return Mood::Drowsy;
     return Mood::Idle;
@@ -563,13 +595,14 @@ void Face::update(float dt) {
     mT += dt;
     const Mood mood = deriveMood();
     mMood = mood;
+    updateLife(dt);
 
     const bool asleep = mood == Mood::Sleep;
-    if (!asleep && mT > mNextBlink) {
+    if (!asleep && mT > mNextBlink && !acting(A_HOPE)) {     // those eyes stay shut
         startAct(frand() < 0.15f ? A_DOUBLE_BLINK : A_BLINK);
         mNextBlink = mT + 2.2f + frand() * 4;
     }
-    if (!asleep && !world.live.valid && mT > mNextGlance) {
+    if (!asleep && !world.live.valid && mT > mNextGlance && !busy()) {
         startAct(A_GLANCE, (frand() - 0.5f) * 1.6f, (frand() - 0.5f) * 0.8f);
         mNextGlance = mT + 3 + frand() * 6;
     }
@@ -594,13 +627,14 @@ void Face::update(float dt) {
         const float kk = d.priority == 0 ? 1 : fminf(1, fminf(s / 0.18f, (a.dur - s) / 0.35f));
         overlay(p, ap, clampf(kk, 0, 1));
     }
+    lifePose(p);
     if (world.tilt != 0) { p.lookX = clampf(p.lookX + world.tilt * 0.8f, -1, 1); p.faceX += world.tilt * 6; }
     mPose = p;
 
     int n = 0;
     for (int i = 0; i < mPartCount; i++) {
         Particle q = mParts[i];
-        q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 260 * dt; q.rot += q.vr * dt; q.life -= dt;
+        q.x += q.vx * dt; q.y += q.vy * dt; q.vy += q.g * dt; q.rot += q.vr * dt; q.life -= dt;
         if (q.life > 0 && q.y < SIZE + 40) mParts[n++] = q;
     }
     mPartCount = n;
@@ -619,6 +653,7 @@ void Face::spawn(int n, float weight, float speed) {
         q.x = SIZE / 2 + (frand() - 0.5f) * 80; q.y = SIZE * 0.62f;
         q.vx = cosf(a) * v; q.vy = sinf(a) * v; q.rot = frand() * 6.28f; q.vr = (frand() - 0.5f) * 12;
         q.w = 6 + frand() * 8; q.h = 10 + frand() * 10; q.life = 2.5f + frand() * 2;
+        q.g = 260;
         q.c = cs[(int)(frand() * 3) % 3];
     }
 }
@@ -631,6 +666,7 @@ void Face::render(Raster &r) {
 
     if (mCard != Card::None && mT >= mCardT0) { drawCard(r); return; }
 
+    drawLifeBack(r);
     const bool strip = w.live.valid && w.scoreStrip && w.net == Net::Ok && !mGoalFlash;
     const float lift = strip ? -14.0f : 0.0f;
 
@@ -641,13 +677,16 @@ void Face::render(Raster &r) {
     drawDecorations(r, p);
     drawEyes(r, p);
     drawMouth(r, p);
+    drawHeadwear(r);
 
     r.setTransform();
     drawParticles(r);
+    drawLifeTop(r);
     if (mGoalFlash) drawGoalText(r);
-    else if (strip) drawScoreStrip(r, w.live);
+    else if (strip && !staged()) drawScoreStrip(r, w.live);
     if (w.net == Net::Updating)   drawProgressRing(r, w.updateProgress);
     if (w.net == Net::Portal)     drawSystemText(r, "SETUP", "anslut till Hejaklack-Setup");
+    if (w.net == Net::PortalRetry) drawSystemText(r, "WIFI SVARAR INTE", "anslut till Hejaklack-Setup");
     if (w.net == Net::NoData)     drawSystemText(r, "INGEN DATA", "shl.se svarar inte");
     if (w.net == Net::Connecting) drawSystemText(r, "ANSLUTER", "wifi");
 }
@@ -669,8 +708,9 @@ void Face::drawEyes(Raster &r, const Pose &p) {
         const float special = fmaxf(fmaxf(p.star, p.heart), fmaxf(p.spiral, p.cross));
         if (special < 1) {
             const float alpha = 1 - special;
-            if (p.eyeHappy > 0.01f) {
-                const float k = clampf(p.eyeHappy, 0, 1);
+            const float happy = e.side > 0 ? fmaxf(p.eyeHappy, p.wink) : p.eyeHappy;
+            if (happy > 0.01f) {
+                const float k = clampf(happy, 0, 1);
                 if (k < 0.9f) drawOpenEye(r, e, p, open * (1 - k), true, alpha);
                 drawHappyArc(r, e, k, alpha);
             } else {
@@ -927,6 +967,7 @@ void Face::drawGoalText(Raster &r) {
     char text[24] = "M";
     for (int i = 0; i < n; i++) strcat(text, "Å");
     strcat(text, "L!");
+    if (extra() && fmodf(s, 5) > 3) strcpy(text, "VI VANN!");     // sudden death: that was the game
     // The JS also swings the banner (rotate ±0.08 rad, stretch 8 %); a glyph
     // blitter can't, so it bobs instead.
     r.text(F_A64, text, SIZE / 2, 76 - (1 - inK) * 60 + wob(s, 1.3f) * 4, Align::Center, colors.accent, a);

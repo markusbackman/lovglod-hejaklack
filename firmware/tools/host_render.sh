@@ -14,7 +14,7 @@ OUT=build/host/$BOARD-$THEME
 mkdir -p "$OUT"
 
 c++ -std=c++17 -O2 -D$DEF -Iinclude -Isrc \
-    tools/host_render.cpp src/face.cpp src/raster.cpp -o build/host/render-$BOARD
+    tools/host_render.cpp src/face.cpp src/face_life.cpp src/raster.cpp -o build/host/render-$BOARD
 build/host/render-$BOARD "$OUT" "$THEME"
 
 PY=${PYTHON:-../.venv/bin/python}

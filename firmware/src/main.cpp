@@ -21,6 +21,7 @@
 #include <ESPmDNS.h>
 #include <esp_ota_ops.h>
 #include <esp_system.h>
+#include <esp_heap_caps.h>
 
 #include "config.h"
 #include "board.h"
@@ -65,6 +66,7 @@ static bool       gPortalRetry = false;        // in the portal because saved Wi
 static uint32_t   gConnectStarted = 0, gPortalSince = 0, gNextTimeRetry = 0;
 static bool       gOtaOnTrial = false, gWifiEverUp = false;
 static bool       gUpdating = false;
+static int        gRankMove = 0;         // places climbed (+) or dropped (−), not yet shown
 static bool       gNetCheckOnFail = false;     // diagnose the network if the first fetch fails
 
 static uint32_t   gPushUntil = 0;        // test mode lease
@@ -150,6 +152,8 @@ static void reactTo(const Snap &prev, const Snap &now) {
         else if (prev.state == LiveState::Intermission &&
                  (now.state == LiveState::Ongoing || now.state == LiveState::Overtime)) Screen::event(Ev::Faceoff);
         else if (now.state == LiveState::Decided) Screen::event(now.us > now.them ? Ev::FinalWin : Ev::FinalLoss);
+    } else if (prev.pp == Manpower::Them && now.pp == Manpower::Even && now.them == prev.them) {
+        Screen::event(Ev::PenaltyKilled);
     }
 }
 
@@ -219,14 +223,29 @@ static bool rememberedLiveGame(NextGame &out) {
     return true;
 }
 
+// Logs internal memory before a call to SHL and how long the call took. TLS
+// needs large blocks of internal RAM, and a stalled call stops the main loop.
+struct NetCall {
+    const char *what;
+    uint32_t t0;
+    explicit NetCall(const char *w) : what(w), t0(millis()) {
+        const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+        Serial.printf("[net] %s: ledigt %u, största block %u\n", what,
+                      (unsigned)heap_caps_get_free_size(caps), (unsigned)heap_caps_get_largest_free_block(caps));
+    }
+    ~NetCall() { Serial.printf("[net] %s: %lu ms\n", what, (unsigned long)(millis() - t0)); }
+};
+
 static void refreshSchedule() {
     gFetchNow = false;
     LastResult lr;
-    const bool resultOk = Shl::fetchLastResult(lr);
+    bool resultOk;
+    { NetCall c("resultat"); resultOk = Shl::fetchLastResult(lr); }
     if (resultOk) gLast = lr;
 
     NextGame n;
-    bool nextOk = Shl::fetchNextGame(n);
+    bool nextOk;
+    { NetCall c("nästa match"); nextOk = Shl::fetchNextGame(n); }
     NextGame live;
     if (rememberedLiveGame(live) && (!nextOk || n.uuid != live.uuid)) {
         n = live; nextOk = true;
@@ -258,7 +277,11 @@ static void refreshSchedule() {
 
 static void refreshTable() {
     Standing s;
-    if (Shl::fetchStanding(s)) {
+    bool ok;
+    { NetCall c("tabell"); ok = Shl::fetchStanding(s); }
+    if (ok) {
+        // Same season (games played didn't go backwards): a changed place is news.
+        if (gTable.valid && s.valid && s.played >= gTable.played) gRankMove += (int)gTable.rank - (int)s.rank;
         gTable = s;
         Serial.printf("[shl] tabell: %u:a av %u, %d p\n", s.rank, s.teams, s.points);
         gNextTableFetch = millis() + POLL_TABLE_MS;
@@ -423,7 +446,7 @@ static void syncWorld() {
     const bool push = pushActive();
     status.pushMode = push;
     const Net net = gUpdating ? Net::Updating
-                  : gState == AppState::Portal ? Net::Portal
+                  : gState == AppState::Portal ? (gPortalRetry ? Net::PortalRetry : Net::Portal)
                   : gState == AppState::Connecting ? Net::Connecting
                   : gState != AppState::Online ? Net::Boot
                   : (!gDataOk && !push) ? Net::NoData : Net::Ok;
@@ -476,9 +499,16 @@ static void syncWorld() {
         }
     });
 
+    // Climbing or dropping in the table, told when nothing else is going on.
+    if (gRankMove && net == Net::Ok && !push && !gInLiveWindow) {
+        bool asleep = false;
+        Screen::withFace([&](Face &f) { asleep = f.mood() == Mood::Sleep; });
+        if (!asleep) { Screen::event(gRankMove > 0 ? Ev::RankUp : Ev::RankDown); gRankMove = 0; }
+    }
+
     // status line for the admin page
     if (gUpdating) status.state = "Uppdaterar";
-    else if (net == Net::Portal) status.state = "Setup-läge";
+    else if (net == Net::Portal || net == Net::PortalRetry) status.state = "Setup-läge";
     else if (net == Net::Connecting) status.state = "Ansluter till WiFi";
     else if (net == Net::NoData) status.state = "Ingen kontakt med SHL";
     else if (push) status.state = "Testläge";
@@ -685,7 +715,10 @@ void setup() {
 
     delay(1200);                             // let the boot blink show
     if (settings.hasWifi()) beginConnect();
-    else                    enterPortal(false);
+    else {
+        enterPortal(false);
+        if (esp_reset_reason() == ESP_RST_POWERON) Screen::event(Ev::Welcome);   // hello, new home
+    }
 }
 
 void loop() {

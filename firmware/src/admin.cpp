@@ -24,7 +24,7 @@ bool parseHex(const char *s, uint32_t &out) {
     return end && *end == 0;
 }
 const char *netKey(Net n) {
-    static const char *k[] = {"ok", "boot", "portal", "connecting", "nodata", "updating"};
+    static const char *k[] = {"ok", "boot", "portal", "connecting", "nodata", "updating", "portalretry"};
     return k[(int)n];
 }
 const char *liveStateKey(LiveState s) {

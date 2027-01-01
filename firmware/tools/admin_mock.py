@@ -27,6 +27,7 @@ FILES = {
     "/admin.css": (CORE / "web/admin.css", "text/css; charset=utf-8"),
     "/admin.js": (CORE / "web/admin.js", "text/javascript; charset=utf-8"),
     "/product.js": (ROOT / "web/product.js", "text/javascript; charset=utf-8"),
+    "/life.js": (ROOT.parent / "face/js/life.js", "text/javascript; charset=utf-8"),
     "/face.js": (ROOT.parent / "face/js/face.js", "text/javascript; charset=utf-8"),
 }
 T0 = time.time()

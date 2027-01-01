@@ -242,6 +242,18 @@ void Raster::arc(float cx, float cy, float r, float a0, float a1, float width) {
     p->x0 = fl(c.x - m); p->x1 = ce(c.x + m); p->y0 = fl(c.y - m); p->y1 = ce(c.y + m);
 }
 
+void Raster::glow(float cx, float cy, float r, float w, uint32_t rgb, float alpha) {
+    beginShape();
+    Prim *p = newPrim(PT::Glow, Op::Add);
+    if (!p) return;
+    const Vec c = map(cx, cy);
+    p->a = c.x; p->b = c.y; p->c = len(r); p->d = fmaxf(1, len(w));
+    const float m = p->c + p->d;
+    p->x0 = fl(fmaxf(-2, c.x - m)); p->x1 = ce(fminf(mW + 2, c.x + m));
+    p->y0 = fl(fmaxf(-2, c.y - m)); p->y1 = ce(fminf(mH + 2, c.y + m));
+    endShape(rgb, alpha);
+}
+
 void Raster::endShape(uint32_t rgb, float alpha) {
     const uint16_t n = mPrimCount - mShapePrim0;
     if (!n || alpha <= 0.004f) { mPrimCount = mShapePrim0; return; }
@@ -354,7 +366,51 @@ void Raster::renderBand(int y0, int lines, uint16_t *out, bool rotated) {
     }
 }
 
+// Blends straight into the band, no coverage mask. Only walks the part of each
+// row that is lit and on the round display; corners of the panel can't be seen.
+void Raster::runGlow(const Cmd &c, int by0, int by1) {
+    static const uint8_t BAYER[4][4] = {{0, 8, 2, 10}, {12, 4, 14, 6}, {3, 11, 1, 9}, {15, 7, 13, 5}};
+    const Prim p = mPrims[c.prim0];
+    const int ry0 = max<int>(c.y0, by0), ry1 = min<int>(c.y1, by1);
+    const float out = p.c + p.d, in = p.c - p.d, out2 = out * out, in2 = in > 0 ? in * in : -1.0f;
+    const float iw = 1.0f / p.d, half = mW * 0.5f;
+    const int32_t cr = (c.rgb >> 16) & 0xFF, cg = (c.rgb >> 8) & 0xFF, cb = c.rgb & 0xFF;
+    const float peak = c.alpha * 257.0f;                        // alpha in 1/65536
+    for (int y = ry0; y < ry1; y++) {
+        const float dy = y + 0.5f - p.b, dy2 = dy * dy, sy = y + 0.5f - mH * 0.5f;
+        if (dy2 >= out2 || sy * sy >= half * half) continue;
+        const float wo = sqrtFast(out2 - dy2), ws = sqrtFast(half * half - sy * sy);
+        const int xa = max<int>(c.x0, max<int>((int)(p.a - wo), (int)(half - ws)));
+        const int xb = min<int>(c.x1, min<int>((int)(p.a + wo) + 1, (int)(half + ws) + 1));
+        int ha = xb, hb = xb;                                     // the dark hole in the middle
+        if (in2 > dy2) {
+            const float wi = sqrtFast(in2 - dy2);
+            ha = (int)(p.a - wi) + 1; hb = (int)(p.a + wi);
+            if (hb <= ha) ha = hb = xb;
+        }
+        const uint8_t *bay = BAYER[y & 3];
+        for (int x = xa; x < xb; x++) {
+            if (x >= ha && x < hb) { x = hb - 1; continue; }
+            const float dx = x + 0.5f - p.a;
+            const float d = sqrtFast(dx * dx + dy2) - p.c, k = 1 - (d < 0 ? -d : d) * iw;
+            if (k <= 0) continue;
+            const int32_t a = (int32_t)(peak * k * k);
+            if (a < 256) continue;
+            uint8_t *q = mRgb + ((y - by0) * mW + x) * 3;
+            const int32_t n = bay[x & 3];
+            const int32_t vr = q[0] + (((cr - q[0]) * a) >> 16) + (n >> 1);
+            const int32_t vg = q[1] + (((cg - q[1]) * a) >> 16) + (n >> 2);
+            const int32_t vb = q[2] + (((cb - q[2]) * a) >> 16) + (n >> 1);
+            // stored already cut to RGB565, so a second glow on top starts clean
+            q[0] = (uint8_t)(min<int32_t>(vr, 255) & 0xF8);
+            q[1] = (uint8_t)(min<int32_t>(vg, 255) & 0xFC);
+            q[2] = (uint8_t)(min<int32_t>(vb, 255) & 0xF8);
+        }
+    }
+}
+
 void Raster::runShape(const Cmd &c, int by0, int by1) {
+    if (mPrims[c.prim0].type == PT::Glow) { runGlow(c, by0, by1); return; }
     const int rx0 = c.x0, rx1 = c.x1;
     const int ry0 = max<int>(c.y0, by0), ry1 = min<int>(c.y1, by1);
     for (int y = ry0; y < ry1; y++) memset(mCov + (y - by0) * mW + rx0, 0, rx1 - rx0);

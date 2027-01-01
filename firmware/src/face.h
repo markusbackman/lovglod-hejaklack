@@ -32,7 +32,7 @@ extern const int   THEME_COUNT;
 const Theme *findTheme(const char *key);
 
 // ── world ───────────────────────────────────────────────────────────────────
-enum class Net : uint8_t { Ok, Boot, Portal, Connecting, NoData, Updating };
+enum class Net : uint8_t { Ok, Boot, Portal, Connecting, NoData, Updating, PortalRetry };
 enum class LiveState : uint8_t { Ongoing, Intermission, Overtime, Shootout, Decided };
 enum class Manpower : uint8_t { Even, Us, Them };   // who has the power play
 
@@ -62,14 +62,19 @@ struct World {
 enum class Mood : uint8_t {
     Idle, Sleep, Drowsy, Proud, Gloomy, Matchday, Walkon, Live, Leading, Trailing, Tense,
     PP, PK, Intermission, Overtime, Shootout, Victory, Defeat, Held,
-    Boot, Portal, Connecting, NoData, Updating, COUNT
+    Boot, Portal, Connecting, NoData, Updating, Warmup, PortalRetry, COUNT
 };
 const char *moodKey(Mood m);          // "idle", … as in face.js
 const char *moodLabel(Mood m);        // Swedish, as MOOD_LABELS
 
 enum class Ev : uint8_t {
     GoalUs, GoalThem, PenaltyUs, PenaltyThem, ShotUs, ShotThem, Faceoff, PeriodEnd,
-    FinalWin, FinalLoss, Tap, LongPress, Lift, PutDown, Shake, Motion, Yawn, COUNT
+    FinalWin, FinalLoss, Tap, LongPress, Lift, PutDown, Shake, Motion, Yawn,
+    // moments between games, in the order of A_SMILE … A_LOVE
+    Smile, Wink, Puck, Leaf, Snow, Hum, Fika, Dream, Peek, Scarf, Cup, Retell, Love,
+    Morning, Hello, WalkonIn, RankUp, RankDown, PenaltyKilled, Welcome,
+    // overtime and shootout; the goals and shots of a shootout are GoalUs, ShotUs …
+    OvertimeStart, ShootoutStart, CantLook, Nails, Hope, COUNT
 };
 const char *evKey(Ev e);
 bool evFromKey(const char *key, Ev &out);
@@ -78,15 +83,24 @@ bool evFromKey(const char *key, Ev &out);
 struct Pose {
     float eyeOpen, eyeHappy, eyeW, eyeH, eyeSpread, eyeY, browL, browR, squint, lookX, lookY,
           mouthW, mouthOpen, mouthCurve, mouthY, mouthX, mouthWavy, tongue,
-          star, heart, spiral, cross,
+          star, heart, spiral, cross, wink,
           sweat, tear, zzz, blush, question,
           faceY, faceX, faceScale;
-    static constexpr int N = 30;
+    // wink: the right eye shut in a ∩
+    static constexpr int N = 31;
     float       *f()       { return &eyeOpen; }
     const float *f() const { return &eyeOpen; }
     static Pose neutral();
     static Pose partial();            // every field unset (NaN)
 };
+
+// Days with a light of their own. Between games only.
+enum class Holiday : uint8_t { None, Lucia, Xmas, NewYear };
+
+// On the way to puck drop (seconds before it), as in life.js.
+constexpr long ARENA_S = 6 * 3600, WARMUP_S = 15 * 60, WALKON_S = 150, WALKON_LINE_S = 30, WALKON_AFTER_S = 10 * 60;
+
+struct Pen;
 
 enum class Card : uint8_t { None, Live, Last, Next, Table };
 
@@ -106,7 +120,7 @@ public:
 
 private:
     struct Act { uint8_t id; float t0, dur, ax, ay; };
-    struct Particle { float x, y, vx, vy, rot, vr, w, h, life; uint32_t c; };
+    struct Particle { float x, y, vx, vy, rot, vr, w, h, life, g; uint32_t c; };
     struct Eye { float x, y, w, h, brow; int side; };
 
     static constexpr int MAX_ACTS = 8;
@@ -150,5 +164,59 @@ private:
     void drawProgressRing(Raster &r, float k);
     void drawSystemText(Raster &r, const char *big, const char *small);
     void drawCard(Raster &r);
+    // ── its own life (face_life.cpp, life.js) ──
+    float    mNextMoment = 6;
+    uint16_t mSeen = 0;                   // moments shown lately
+    int8_t   mLastMoment = -1;
+    char     mBanner[32] = "";
+    float    mBannerT0 = 0, mBannerDur = 0;
+    float    mPressure = 0;               // shots, −1 them … 1 us
+    float    mBeat = 0;                   // heartbeat phase
+    float    mPauseT0 = 0, mLastTouch = 0, mFireworks = 0;
+    long     mPrevLeft = 0;
+    bool     mHadLeft = false, mHadMood = false;
+    Mood     mPrevMood = Mood::Boot;
+    // extra time
+    struct Kick { bool us, goal; float t; };
+    static constexpr int MAX_KICKS = 24;
+    Mood     mExtra = Mood::Live;         // Overtime or Shootout once the game has got there
+    Kick     mKicks[MAX_KICKS];           // penalties seen in the shootout
+    int      mKickCount = 0;
+    float    mNextNerve = 0, mEndT0 = 0;
+    uint8_t  mLastNerve = 0;
+
+    bool    extra() const { return mExtra != Mood::Live; }
+    bool    inShootout() const { return world.live.valid && world.live.state == LiveState::Shootout; }
+    bool    staged() const;               // a scene is playing where the score usually is
+    void    kicked(bool us, bool goal);
+    void    party(Pen &pen) const;
+
+    bool    busy() const;                 // something bigger than a blink is running
+    bool    acting(uint8_t id) const;
+    int     month() const;                // 0 without a clock
+    bool    secondsLeft(long &left) const;
+    int     daysLeft() const;
+    void    dreamText(char *big, size_t nb, char *small, size_t ns) const;
+    Holiday holiday() const;
+    long    newYearS() const;
+    bool    staysUp() const;
+    void    say(const char *text, float dur);
+    float   momentWeight(int i) const;
+    int     pickMoment();
+    void    updateLife(float dt);
+    float   tension() const;
+    void    firework();
+    void    lifePose(Pose &p) const;
+    template <typename F> void seats(Pen &pen, F fn) const;
+    void    comets(Pen &pen, float a) const;
+    void    snowfall(Pen &pen, int n, float a) const;
+    void    drawRim(Pen &pen) const;
+    void    drawNight(Pen &pen) const;
+    void    drawHolidayRim(Pen &pen, Holiday h, float breath) const;
+    void    drawProps(Pen &pen, const Act &act, float s, float a) const;
+    void    drawLifeBack(Raster &r) const;
+    void    drawLifeTop(Raster &r) const;
+    void    drawHeadwear(Raster &r) const;
+
     void drop(Raster &r, float x, float y, float rad, uint32_t c, float a);
 };

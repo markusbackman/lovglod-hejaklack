@@ -34,25 +34,33 @@ which only exists in ESP-IDF 5.
 |---|---|
 | Won last game | happy ∩ eyes, blushing, until the next puck drop (max 14 days) |
 | Lost last game | droopy for 12 hours |
-| Match day / walk-on | excited; bouncing in the last 15 minutes |
+| Between games | a small moment every 20–50 s: fika, a puck, a falling leaf, the scarf, the 1987 cup … |
+| Match day | excited; the arena on the rim fills up from 6 h before, cheers at 3 h, 1 h, 30, 15 and 5 min |
+| Warm-up / walk-on | clock to puck drop and the wave; "HÄR KOMMER LÖVEN!" 2.5 min before; 10 … 1 |
 | Live, level / leading / trailing | eyes follow the puck; smug; worried |
-| Late in the 3rd, one goal in it | sweating, wavy mouth |
+| Late in the 3rd, one goal in it | sweating, wavy mouth, a heartbeat that speeds up |
 | Power play / box play | determined / nervous |
-| Intermission, overtime, shootout | resting; frantic; squinting |
+| Intermission | resting, the light runs out like an hourglass |
+| Overtime | "ÖVERTID!", three of ours skate out, "NÄSTA MÅL VINNER"; a tug of war on the rim to a faster and faster heartbeat; every 10–25 s it covers its eyes, bites its mittens or hopes |
+| Shootout | "STRAFFAR!", dark arena with spotlights; each shot or goal the feed reports plays as skater against goalie, and the penalties so far are dots over the score |
+| Won / lost in extra time | "VI VANN!" and lights racing round the rim / "SÅ NÄRA!" and the lights go out one by one |
 | Goal Björklöven | "MÅÅÅL!", star eyes, confetti, 7–22 s depending on how much it mattered |
 | Goal against | shock, then a sigh |
 | Shot Björklöven | hopeful: up on its toes, eyes on their net, 2.6 s |
 | Shot against | worried: shrinks back, brows up, sweat, eyes on our net, 2.6 s |
 | Penalty, period end, puck drop | quick glances and grimaces |
+| Penalty killed | "BRA KÄMPAT!" |
+| Up / down in the table | "UPPE PÅ PLATS 3!" / a sigh, once the game is over and it's awake |
 | Final whistle | victory dance for 30 min, or tears |
-| Night (23–07 unless a match is near) | asleep with z's, backlight dimmed |
+| Night (23–07 unless a match is near) | asleep under northern lights, dreaming of Löven, backlight dimmed; "GOD MORGON!" |
+| 13 Dec, Christmas, New Year's Eve | Lucia crown; hat and snow; countdown and fireworks |
 | Tap | giggle, then cards: live score → last result → next match → table |
 | Hold | heart eyes |
 | Lift / put down | surprised, looks around / relieved |
 | Shake | dizzy spirals |
 | Knock on the shelf | looks up |
 | Tilt | eyes slide with gravity |
-| No WiFi / no SHL / updating | setup text / "INGEN DATA" / progress ring |
+| No WiFi / saved WiFi not answering / no SHL / updating | setup text / "WIFI SVARAR INTE" / "INGEN DATA" / progress ring |
 
 A TV delay (admin page, 35 s by default) holds goals, score and period changes back so the
 face never spoils a goal before the broadcast shows it. Goals, shots and penalties count from
@@ -64,7 +72,7 @@ The page itself, the WiFi setup and the common API come from lovglod-core and ar
 LövGlöd. `web/product.js` and `src/admin.cpp` add what only a Hejaklack has: the face, the
 colours, its settings and the reaction buttons.
 
-`http://hejaklack.local` runs the simulator's engine (`../face/js/face.js`, embedded at
+`http://hejaklack.local` runs the simulator's engine (`../face/js/face.js` and `life.js`, embedded at
 build time by `tools/embed_web.py`) with the device's state, so the preview matches the
 display. From there: five themes or your own colour per role, brightness and night
 brightness, sleep hours, TV delay, 180° rotation, test buttons for every reaction, a test
@@ -97,6 +105,7 @@ choice is on the setup page and the admin page, and the debug log shows the exac
 ```
 src/main.cpp        state machine: WiFi/portal, time, SHL polling, live window, TV delay, OTA
 src/face.cpp        port of ../face/js/face.js — moods, reactions, cards, drawing
+src/face_life.cpp   port of ../face/js/life.js — moments, countdown, nights, holidays
 src/raster.cpp      anti-aliased band rasterizer (SDF shapes, scanline polygons, 4-bit text)
 src/screen.cpp      30 fps: bands rasterized on both cores, pushed in order by a third task while the
                     DMA runs; skips unchanged bands, night dimming
@@ -116,7 +125,7 @@ board gets the same face. Rendering happens in 24-line bands in internal RAM whi
 previous band is on the bus, so no framebuffer is needed.
 
 **Change an expression** in `../face/js/face.js` first (simulator: `../face/`), then carry
-the same numbers over to `src/face.cpp`; names and order match. Check it without hardware:
+the same numbers over to `src/face.cpp` (`life.js` → `src/face_life.cpp`); names and order match. Check it without hardware:
 
 ```
 tools/host_render.sh               # renders every scene through the firmware's own code
@@ -144,6 +153,7 @@ within 10 minutes. No updates are installed automatically during a match.
 Everything builds for both boards, and the face renders correctly through the host
 renderer. Not yet tried on a real board:
 
+- the frame rate with the glowing rim and the new between-games scenes
 - the SPD2010 at 40 MHz QSPI with full-width 24-line bands (Waveshare's demo does the same
   with LVGL; 80 MHz untested)
 - touch coordinates and the touch reset sequence
