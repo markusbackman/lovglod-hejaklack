@@ -60,6 +60,8 @@ static uint32_t   gNextLivePoll = 0, gNextResultPoll = 0;
 static uint32_t   gConnectStarted = 0, gPortalSince = 0, gNextTimeRetry = 0;
 static bool       gOtaOnTrial = false, gWifiEverUp = false;
 static bool       gUpdating = false;
+static bool       gWifiFailed = false;   // the portal is up because the saved WiFi didn't answer
+static int        gRankMove = 0;         // places climbed (+) or dropped (−), not yet shown
 
 static uint32_t   gPushUntil = 0;        // test mode lease
 static PushState  gPushed;
@@ -144,6 +146,8 @@ static void reactTo(const Snap &prev, const Snap &now) {
         else if (prev.state == LiveState::Intermission &&
                  (now.state == LiveState::Ongoing || now.state == LiveState::Overtime)) Screen::event(Ev::Faceoff);
         else if (now.state == LiveState::Decided) Screen::event(now.us > now.them ? Ev::FinalWin : Ev::FinalLoss);
+    } else if (prev.pp == Manpower::Them && now.pp == Manpower::Even && now.them == prev.them) {
+        Screen::event(Ev::PenaltyKilled);
     }
 }
 
@@ -250,6 +254,8 @@ static void refreshSchedule() {
 static void refreshTable() {
     Standing s;
     if (Shl::fetchStanding(s)) {
+        // Same season (games played didn't go backwards): a changed place is news.
+        if (gTable.valid && s.valid && s.played >= gTable.played) gRankMove += (int)gTable.rank - (int)s.rank;
         gTable = s;
         Serial.printf("[shl] tabell: %u:a av %u, %d p\n", s.rank, s.teams, s.points);
         gNextTableFetch = millis() + POLL_TABLE_MS;
@@ -405,7 +411,7 @@ static void syncWorld() {
     const bool push = pushActive();
     status.pushMode = push;
     const Net net = gUpdating ? Net::Updating
-                  : gState == AppState::Portal ? Net::Portal
+                  : gState == AppState::Portal ? (gWifiFailed ? Net::PortalRetry : Net::Portal)
                   : gState == AppState::Connecting ? Net::Connecting
                   : gState != AppState::Online ? Net::Boot
                   : (!gDataOk && !push) ? Net::NoData : Net::Ok;
@@ -458,9 +464,16 @@ static void syncWorld() {
         }
     });
 
+    // Climbing or dropping in the table, told when nothing else is going on.
+    if (gRankMove && net == Net::Ok && !push && !gInLiveWindow) {
+        bool asleep = false;
+        Screen::withFace([&](Face &f) { asleep = f.mood() == Mood::Sleep; });
+        if (!asleep) { Screen::event(gRankMove > 0 ? Ev::RankUp : Ev::RankDown); gRankMove = 0; }
+    }
+
     // status line for the admin page
     if (gUpdating) status.state = "Uppdaterar";
-    else if (net == Net::Portal) status.state = "Setup-läge";
+    else if (net == Net::Portal || net == Net::PortalRetry) status.state = "Setup-läge";
     else if (net == Net::Connecting) status.state = "Ansluter till WiFi";
     else if (net == Net::NoData) status.state = "Ingen kontakt med SHL";
     else if (push) status.state = "Testläge";
@@ -504,6 +517,7 @@ static void enterPortal(bool credentialsFailed) {
     Serial.printf("[wifi] %s — startar portalen\n", credentialsFailed ? "sparat WiFi svarar inte" : "inget WiFi sparat");
     Portal::startAccessPoint();
     gPortalSince = millis();
+    gWifiFailed = credentialsFailed;
     gState = AppState::Portal;
 }
 
@@ -625,7 +639,10 @@ void setup() {
 
     delay(1200);                             // let the boot blink show
     if (settings.hasWifi()) beginConnect();
-    else                    enterPortal(false);
+    else {
+        enterPortal(false);
+        if (esp_reset_reason() == ESP_RST_POWERON) Screen::event(Ev::Welcome);   // hello, new home
+    }
 }
 
 void loop() {

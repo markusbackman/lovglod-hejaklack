@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parent.parent
 FILES = {
     "/": (ROOT / "web/admin.html", "text/html; charset=utf-8"),
     "/admin.js": (ROOT / "web/admin.js", "text/javascript; charset=utf-8"),
+    "/life.js": (ROOT.parent / "face/js/life.js", "text/javascript; charset=utf-8"),
     "/face.js": (ROOT.parent / "face/js/face.js", "text/javascript; charset=utf-8"),
 }
 T0 = time.time()

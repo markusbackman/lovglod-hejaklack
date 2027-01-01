@@ -54,6 +54,10 @@ public:
     void polyline(const Vec *pts, int n, float width);               // round caps, Add only
     void arc(float cx, float cy, float r, float a0, float a1, float width);  // round caps, Add only
     void endShape(uint32_t rgb, float alpha = 1);
+    // Soft light, a shape of its own: strongest at distance r from the centre,
+    // gone at r ± w. r = 0 is a spot, r near the edge lights the rim. Dithered,
+    // since a fade to black in RGB565 shows its steps.
+    void glow(float cx, float cy, float r, float w, uint32_t rgb, float alpha);
 
     // y is the em middle (canvas textBaseline = 'middle').
     void text(FontId f, const char *utf8, float x, float y, Align a, uint32_t rgb, float alpha = 1);
@@ -69,7 +73,7 @@ public:
     bool     overflowed() const { return mOverflow; }
 
 private:
-    enum class PT : uint8_t { Circle, Ellipse, RRect, Half, Poly, Line, Arc, Box };
+    enum class PT : uint8_t { Circle, Ellipse, RRect, Half, Poly, Line, Arc, Box, Glow };
     struct Prim {
         PT   type;
         Op   op;
@@ -118,6 +122,7 @@ private:
     Prim *newPrim(PT t, Op op);
 
     void runShape(const Cmd &c, int by0, int by1);
+    void runGlow(const Cmd &c, int by0, int by1);
     void runText(const Cmd &c, int by0, int by1);
     void primCoverage(const Prim &p, int rx0, int ry0, int rx1, int ry1, int by0);
     void polyCoverage(const Prim &p, int rx0, int ry0, int rx1, int ry1, int by0);

@@ -17,6 +17,11 @@ const EVENTS = [
   ['penaltyThem', 'Utvisning motståndare'], ['penaltyUs', 'Utvisning Löven'], ['faceoff', 'Nedsläpp'], ['periodEnd', 'Periodslut'],
   ['finalWin', 'Slutsignal – vinst'], ['finalLoss', 'Slutsignal – förlust'], ['tap', 'Tryck'], ['longPress', 'Håll (kram)'],
   ['lift', 'Lyft upp'], ['putDown', 'Ställ ner'], ['shake', 'Skaka'], ['motion', 'Någon rör sig'], ['yawn', 'Gäspa'],
+  ['smile', 'Ler'], ['wink', 'Blinkar'], ['puck', 'Pucken glider förbi'], ['leaf', 'Ett löv faller'],
+  ['snow', 'Fångar en snöflinga'], ['hum', 'Nynnar'], ['fika', 'Fikar'], ['dream', 'Drömmer om matchen'],
+  ['peek', 'Kikar fram'], ['scarf', 'Halsduken'], ['cup', 'SM-guldet'], ['retell', 'Berättar om vinsten'],
+  ['love', 'Älskar Löven'], ['morning', 'God morgon'], ['hello', 'Hej!'], ['walkonIn', 'Här kommer Löven'],
+  ['penaltyKilled', 'Utvisning avtjänad'], ['rankUp', 'Klättrar i tabellen'], ['rankDown', 'Tappar i tabellen'], ['welcome', 'Första starten'],
 ];
 
 // ── helpers ─────────────────────────────────────────────────────────────────

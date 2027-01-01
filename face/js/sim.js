@@ -11,7 +11,10 @@ let clockOffsetMs = 0;
 const now = () => new Date(Date.now() + clockOffsetMs);
 function setHour(h) {
     const real = new Date();
-    const target = new Date(real); target.setHours(Math.floor(h), Math.round((h % 1) * 60), 0, 0);
+    const target = new Date(real);
+    const [m, d] = ($('date').value || '').split('-').map(Number);      // empty = today
+    if (m && d) target.setMonth(m - 1, d);
+    target.setHours(Math.floor(h), Math.floor((h % 1) * 60), Math.round((h * 60 % 1) * 60), 0);
     clockOffsetMs = target - real;
 }
 
@@ -39,19 +42,25 @@ const SCENARIOS = {
     won:      () => { $('hour').value = 18; $('lastDays').value = 1; $('lastUs').value = 4; $('lastThem').value = 2; $('nextHours').value = 50; $('nextNone').checked = false; },
     lost:     () => { $('hour').value = 9;  $('lastDays').value = 0; $('lastUs').value = 1; $('lastThem').value = 3; $('nextHours').value = 50; $('nextNone').checked = false; },
     matchday: () => { $('hour').value = 15; $('lastDays').value = 2; $('nextHours').value = 4; $('nextNone').checked = false; },
-    walkon:   () => { $('hour').value = 18.75; $('nextHours').value = 0.05; $('nextNone').checked = false; },
+    walkon:   () => { $('hour').value = 18.75; $('nextHours').value = 0.045; $('nextNone').checked = false; },
     night:    () => { $('hour').value = 1;  $('nextHours').value = 40; $('nextNone').checked = false; },
+    christmas: () => { $('date').value = '12-24'; $('hour').value = 15; $('nextHours').value = 50; $('nextNone').checked = false; },
+    newyear:  () => { $('date').value = '12-31'; $('hour').value = 23.995; $('nextHours').value = 50; $('nextNone').checked = false; },
+    lucia:    () => { $('date').value = '12-13'; $('hour').value = 8; $('nextHours').value = 50; $('nextNone').checked = false; },
+    warmup:   () => { $('hour').value = 18.75; $('nextHours').value = 0.2; $('nextNone').checked = false; },
     summer:   () => { $('hour').value = 12; $('lastDays').value = 90; $('nextNone').checked = true; },
 };
 document.querySelectorAll('[data-scenario]').forEach(b => b.addEventListener('click', () => {
     stopPlay();
     face.setWorld({ live: null, held: false, net: 'ok' });
+    $('date').value = '';
     SCENARIOS[b.dataset.scenario]();
     setHour(+$('hour').value); $('hourLabel').textContent = fmtHour(+$('hour').value);
     readFacts();
     log('ev', `scenario: ${b.textContent}`);
 }));
-const fmtHour = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+const fmtHour = h => `${String(Math.floor(h)).padStart(2, '0')}:${String(Math.floor((h % 1) * 60)).padStart(2, '0')}`;
+$('date').addEventListener('change', () => { setHour(+$('hour').value); readFacts(); });
 $('hour').addEventListener('input', () => { setHour(+$('hour').value); $('hourLabel').textContent = fmtHour(+$('hour').value); readFacts(); });
 
 
@@ -142,7 +151,7 @@ function matchEvent(name) {
             break;
         case 'penaltyUs':   L.pp = 'them'; L.ppEndsAt = L.clock + 120; face.event('penaltyUs'); break;
         case 'penaltyThem': L.pp = 'us';   L.ppEndsAt = L.clock + 120; face.event('penaltyThem'); break;
-        case 'ppEnd':       L.pp = null; break;
+        case 'ppEnd':       if (L.pp === 'them') face.event('penaltyKilled'); L.pp = null; break;
         case 'periodEnd':   L.state = 'intermission'; L.pp = null; face.event('periodEnd'); break;
         case 'nextPeriod':  L.state = L.period >= 3 ? 'overtime' : 'ongoing'; L.period = Math.min(5, L.period + 1); L.clock = 0; $('period').value = L.period; face.event('faceoff'); break;
         case 'overtime':    L.state = 'overtime'; L.period = 4; L.clock = 0; L.pp = null; $('period').value = 4; face.event('faceoff'); break;
@@ -277,7 +286,7 @@ function tickMatch(dt) {
             L.clock = Math.min(L.state === 'overtime' ? 300 : 1200, L.clock + dt * speed);
             $('clock').value = Math.floor(L.clock);
         }
-        if (L.pp && L.clock >= L.ppEndsAt) L.pp = null;
+        if (L.pp && L.clock >= L.ppEndsAt) { if (L.pp === 'them') face.event('penaltyKilled'); L.pp = null; }
     }
     if (!play) return;
     // intermission: short in the sim
@@ -315,6 +324,11 @@ const EVENT_LABELS = {
     shotUs: 'skott Löven', shotThem: 'skott motståndare', faceoff: 'nedsläpp', periodEnd: 'periodslut', finalWin: 'slutsignal – vinst',
     finalLoss: 'slutsignal – förlust', tap: 'tryck', longPress: 'håll', lift: 'lyft', putDown: 'nedställd', shake: 'skakad',
     motion: 'rörelse i rummet', yawn: 'gäspning',
+    smile: 'ler', wink: 'blinkar', puck: 'pucken glider förbi', leaf: 'ett löv faller',
+    snow: 'fångar en snöflinga', hum: 'nynnar', fika: 'fikar', dream: 'drömmer om matchen',
+    peek: 'kikar fram', scarf: 'halsduken', cup: 'SM-guldet', retell: 'berättar om vinsten',
+    love: 'älskar Löven', morning: 'god morgon', hello: 'hej!', walkonIn: 'här kommer Löven',
+    penaltyKilled: 'utvisning avtjänad', rankUp: 'klättrar i tabellen', rankDown: 'tappar i tabellen', welcome: 'första starten',
 };
 const CARD_LABELS = { live: 'Ställning', last: 'Senast', next: 'Nästa match', table: 'Tabellen' };
 face.onChange((kind, d) => {

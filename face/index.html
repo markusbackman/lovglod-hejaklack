@@ -53,12 +53,41 @@
       <button data-scenario="won">Vann senast</button>
       <button data-scenario="lost">Förlorade senast</button>
       <button data-scenario="matchday">Matchdag</button>
-      <button data-scenario="walkon">Intåg (nedsläpp om 3 min)</button>
+      <button data-scenario="warmup">Uppvärmning (nedsläpp om 12 min)</button>
+      <button data-scenario="walkon">Löven kommer ut på isen</button>
       <button data-scenario="night">Natt – sover</button>
+      <button data-scenario="lucia">Lucia</button>
+      <button data-scenario="christmas">Julafton</button>
+      <button data-scenario="newyear">Nyår, strax före tolvslaget</button>
       <button data-scenario="summer">Sommaruppehåll</button>
     </div>
     <div class="row">
-      <label>Tid på dygnet <input type="range" id="hour" min="0" max="23.75" step="0.25" value="18"><span id="hourLabel">18:00</span></label>
+      <label>Tid på dygnet <input type="range" id="hour" min="0" max="23.995" step="0.005" value="18"><span id="hourLabel">18:00</span></label>
+      <label>Datum (MM-DD, tomt = idag) <input id="date" size="6" maxlength="5" placeholder="idag"></label>
+    </div>
+
+    <h2>Stunder mellan matcher</h2>
+    <p class="muted">Kommer av sig själva var 20–50:e sekund. Här kan du be om en.</p>
+    <div class="grid">
+      <button data-ev="smile">Ler</button>
+      <button data-ev="wink">Blinkar</button>
+      <button data-ev="puck">Pucken glider förbi</button>
+      <button data-ev="leaf">Ett löv faller</button>
+      <button data-ev="snow">Fångar en snöflinga</button>
+      <button data-ev="hum">Nynnar</button>
+      <button data-ev="fika">Fikar</button>
+      <button data-ev="dream">Drömmer om matchen</button>
+      <button data-ev="peek">Kikar fram</button>
+      <button data-ev="scarf">Halsduken</button>
+      <button data-ev="cup">SM-guldet</button>
+      <button data-ev="retell">Berättar om vinsten</button>
+      <button data-ev="love">Älskar Löven</button>
+      <button data-ev="morning">God morgon</button>
+      <button data-ev="hello">Hej!</button>
+      <button data-ev="walkonIn">Här kommer Löven</button>
+      <button data-ev="rankUp">Klättrar i tabellen</button>
+      <button data-ev="rankDown">Tappar i tabellen</button>
+      <button data-ev="welcome">Första starten</button>
     </div>
 
     <h2>Färger</h2>
@@ -138,6 +167,7 @@
       <button data-net="ok">Allt ok</button>
       <button data-net="boot">Startar</button>
       <button data-net="portal">Setup-portal</button>
+      <button data-net="portalretry">WiFi svarar inte</button>
       <button data-net="connecting">Ansluter</button>
       <button data-net="nodata">Ingen data</button>
       <button data-net="updating">Uppdaterar</button>

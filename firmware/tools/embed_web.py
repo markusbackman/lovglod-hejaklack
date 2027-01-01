@@ -3,6 +3,7 @@ Packs the admin page into the firmware.
 
     web/admin.html, web/admin.js   the admin UI
     ../face/js/face.js             the face engine, shared with the simulator
+    ../face/js/life.js             its own life: moments, rim, countdown
 
 are gzipped into include/web_assets.h. Runs before every PlatformIO build
 (extra_scripts = pre:...) and can be run by hand:  python3 tools/embed_web.py
@@ -26,6 +27,7 @@ ASSETS = [
     ("/",          "web/admin.html",               "text/html; charset=utf-8",              "ADMIN_HTML"),
     ("/admin.js",  "web/admin.js",                 "text/javascript; charset=utf-8",        "ADMIN_JS"),
     ("/face.js",   "../face/js/face.js",           "text/javascript; charset=utf-8",        "FACE_JS"),
+    ("/life.js",   "../face/js/life.js",           "text/javascript; charset=utf-8",        "LIFE_JS"),
 ]
 
 

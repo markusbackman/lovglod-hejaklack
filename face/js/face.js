@@ -20,6 +20,8 @@
 //  gold for everything that celebrates.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { LIFE_ACTS, WALKON_S, WARMUP_S, WALKON_AFTER_S, lifeMethods, Pen } from './life.js';
+
 export const SIZE = 412;
 
 // Colour roles. Every theme fills the same roles; the drawing code never names
@@ -89,19 +91,19 @@ export function setTheme(nameOrColors) {
     for (const k of Object.keys(ROLES)) if (src[k]) COLORS[k] = src[k];
 }
 
-const FONT_DISPLAY = '"Antonio", "Impact", "Arial Narrow", sans-serif';
-const FONT_TEXT    = '"Barlow", "Arial", sans-serif';
+export const FONT_DISPLAY = '"Antonio", "Impact", "Arial Narrow", sans-serif';
+export const FONT_TEXT    = '"Barlow", "Arial", sans-serif';
 
 // ── small math helpers ───────────────────────────────────────────────────────
-const clamp  = (v, a, b) => Math.max(a, Math.min(b, v));
-const lerp   = (a, b, t) => a + (b - a) * t;
-const easeIO = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
-const easeO  = t => 1 - Math.pow(1 - t, 3);
-const easeI  = t => t * t * t;
+export const clamp  = (v, a, b) => Math.max(a, Math.min(b, v));
+export const lerp   = (a, b, t) => a + (b - a) * t;
+export const easeIO = t => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
+export const easeO  = t => 1 - Math.pow(1 - t, 3);
+export const easeI  = t => t * t * t;
 // 0→1→0 bump over [0,1]
-const bump   = t => Math.sin(clamp(t, 0, 1) * Math.PI);
+export const bump   = t => Math.sin(clamp(t, 0, 1) * Math.PI);
 // seeded-ish noise from time, for organic wobble
-const wob    = (t, f = 1, p = 0) => Math.sin(t * f * 6.2832 + p);
+export const wob    = (t, f = 1, p = 0) => Math.sin(t * f * 6.2832 + p);
 
 // ── the neutral pose: every parameter the drawing code reads ────────────────
 //  Poses are plain objects; moods and acts return partial poses that are
@@ -132,6 +134,7 @@ export const NEUTRAL = Object.freeze({
     heart:     0,
     spiral:    0,
     cross:     0,
+    wink:      0,      // right eye shut in a ∩
     // decorations
     sweat:     0,
     tear:      0,
@@ -161,7 +164,7 @@ export const MOODS = {
         eyeY: 4 + wob(t, 0.12) * 2,
     }),
     proud: t => ({                                  // won last — till next drop
-        eyeHappy: 0.85, eyeOpen: 0.9, mouthCurve: 0.9, mouthOpen: 0.25, mouthW: 1.1,
+        eyeOpen: 1, eyeH: 1.04, squint: 0.22, mouthCurve: 0.95, mouthOpen: 0.28, mouthW: 1.1,
         eyeY: wob(t, 0.14) * 2, blush: 0.6,
     }),
     gloomy: t => ({                                 // lost last
@@ -204,6 +207,10 @@ export const MOODS = {
         eyeOpen: 0.95, browL: -0.25, browR: -0.25, mouthCurve: -0.15, mouthW: 0.75, mouthWavy: 0.5,
         lookX: wob(t, 0.6) * 0.5, sweat: 0.6,
     }),
+    warmup: t => ({                                 // the last quarter of an hour
+        eyeOpen: 1.05, eyeH: 1.1, mouthCurve: 0.9, mouthOpen: 0.35, mouthW: 1.1, blush: 0.5,
+        eyeY: Math.abs(wob(t, 0.7)) * -4, faceY: Math.abs(wob(t, 0.7)) * -4, lookX: wob(t, 0.2) * 0.35,
+    }),
     intermission: t => ({
         eyeOpen: 0.7, squint: 0.2, mouthCurve: 0.35, mouthW: 0.85,
         eyeY: 3 + wob(t, 0.12) * 2, lookX: wob(t, 0.07) * 0.2,
@@ -232,6 +239,7 @@ export const MOODS = {
     }),
     // system
     boot: t => ({ eyeOpen: 0.1 + bump((t % 2) / 2) * 0.9, mouthCurve: 0.2, mouthW: 0.6, mouthOpen: 0 }),
+    portalretry: t => ({ eyeOpen: 0.85, browL: -0.28, browR: -0.28, mouthCurve: -0.3, mouthW: 0.75, question: 1, lookX: wob(t, 0.3) * 0.4, lookY: -0.3 }),
     portal: t => ({ eyeOpen: 1, mouthCurve: 0.3, mouthOpen: 0.15, question: 1, lookX: wob(t, 0.3) * 0.4, lookY: -0.3 }),
     connecting: t => ({ eyeOpen: 1, mouthCurve: 0.3, lookX: Math.cos(t * 4) * 0.7, lookY: Math.sin(t * 4) * 0.5 }),
     nodata: t => ({ eyeOpen: 0.8, browL: -0.2, browR: -0.2, mouthCurve: -0.2, mouthW: 0.7, question: 1, lookX: wob(t, 0.2) * 0.3 }),
@@ -242,6 +250,7 @@ export const MOODS = {
 //  Each act: { dur, pose(u, s, ctx) → partial pose, draw?(g, u, s), priority }
 //  Higher priority interrupts lower; equal priority queues.
 const ACTS = {
+    ...LIFE_ACTS,
     blink: { dur: 0.16, priority: 0, pose: u => ({ eyeOpen: 1 - bump(u) }) },
     doubleBlink: { dur: 0.42, priority: 0, pose: u => ({ eyeOpen: 1 - Math.max(bump(u * 2.6), bump((u - 0.6) * 2.6)) }) },
     glance: { dur: 1.6, priority: 0, pose: (u, s, a) => ({ lookX: a.x * (u < 0.15 ? easeO(u / 0.15) : u > 0.8 ? 1 - easeIO((u - 0.8) / 0.2) : 1), lookY: a.y * (u < 0.15 ? easeO(u / 0.15) : u > 0.8 ? 1 - easeIO((u - 0.8) / 0.2) : 1) }) },
@@ -420,6 +429,7 @@ export class Face {
         this.pose = { ...NEUTRAL };
         this._listeners = [];
         this._cardIndex = -1;
+        this._initLife();
     }
 
     onChange(fn) { this._listeners.push(fn); }
@@ -430,6 +440,9 @@ export class Face {
     // ── events in ──
     event(name, payload = {}) {
         const w = this.world;
+        // Left alone for twenty minutes, and now somebody is here.
+        const back = this.t - this.lastTouch > 1200 && !w.live;
+        if (['tap', 'longPress', 'lift', 'motion'].includes(name)) this.lastTouch = this.t;
         switch (name) {
             case 'goalUs': {
                 const weight = clamp(payload.weight ?? 0.5, 0, 1);
@@ -442,9 +455,9 @@ export class Face {
             case 'goalThem': this._startAct('goalThem'); break;
             case 'penaltyUs': this._startAct('penaltyUs'); break;
             case 'penaltyThem': this._startAct('penaltyThem'); break;
-            case 'shotUs': this._startAct('shotUs'); break;
-            case 'shotThem': this._startAct('shotThem'); break;
-            case 'faceoff': this._startAct('faceoff'); break;
+            case 'shotUs': this.pressure = clamp(this.pressure + 0.35, -1, 1); this._startAct('shotUs'); break;
+            case 'shotThem': this.pressure = clamp(this.pressure - 0.35, -1, 1); this._startAct('shotThem'); break;
+            case 'faceoff': this._startAct('faceoff'); this._say('NEDSLÄPP!', 2.2); break;
             case 'periodEnd': this._startAct('periodEnd'); break;
             case 'finalWin': this._startAct('finalWin'); this._burst(180, 1); break;
             case 'finalLoss': this._startAct('finalLoss'); break;
@@ -470,11 +483,22 @@ export class Face {
                 const asleep = this._isAsleep();
                 this.awakeUntil = this.t + 60;
                 if (asleep) this._startAct('wake');
+                else if (back) { this._startAct('hello'); this._say('HEJ!', 3.2); break; }
                 this._startAct('motion', { dir: payload.dir ?? (Math.random() < 0.5 ? -1 : 1) });
                 break;
             }
             case 'yawn': this._startAct('yawn'); break;
-            default: console.warn('unknown event', name);
+            // the face's own life (life.js)
+            case 'walkonIn': this._startAct('walkonIn'); this._say('HÄR KOMMER LÖVEN!', 5.8); this._burst(90, 0.6); break;
+            case 'hello': this._startAct('hello'); this._say('HEJ!', 3.2); break;
+            case 'morning': this._startAct('morning'); this._say('GOD MORGON!', 6.6); break;
+            case 'rankUp': this._startAct('rankUp'); this._say(w.table ? `UPPE PÅ PLATS ${w.table.pos}!` : 'UPPÅT!', 4.8); this._burst(40, 0.3); break;
+            case 'rankDown': this._startAct('rankDown'); this._say(w.table ? `NERE PÅ PLATS ${w.table.pos}` : 'NEDÅT', 3.8); break;
+            case 'penaltyKilled': this._startAct('penaltyKilled'); this._say('BRA KÄMPAT!', 3.2); break;
+            case 'welcome': this._startAct('welcome'); this._say('HEJ!', 13.6); this._burst(140, 0.8); break;
+            default:
+                if (ACTS[name] && ACTS[name].priority === 1) this._startAct(name);      // a moment, asked for
+                else console.warn('unknown event', name);
         }
         this._emit('event', { name, payload });
     }
@@ -515,11 +539,11 @@ export class Face {
     _isAsleep() {
         const w = this.world;
         if (w.live || w.held || w.net !== 'ok') return false;
-        if (this.t < this.awakeUntil) return false;
+        if (this.t < this.awakeUntil || this._staysUp()) return false;
         const h = w.now.getHours() + w.now.getMinutes() / 60;
         const inWindow = w.sleepFrom > w.sleepTo ? (h >= w.sleepFrom || h < w.sleepTo) : (h >= w.sleepFrom && h < w.sleepTo);
         if (!inWindow) return false;
-        if (w.next && w.next.start - w.now < 30 * 60000) return false;
+        if (w.next && w.next.start - w.now < 30 * 60000 && w.next.start - w.now > -4 * 3600000) return false;
         return true;
     }
 
@@ -547,8 +571,9 @@ export class Face {
         }
         if (w.next) {
             const ms = w.next.start - now;
-            if (ms > -60000 && ms < 15 * 60000) return 'walkon';
-            if (startOfDay(w.next.start) === startOfDay(w.now) && ms > 0) return 'matchday';
+            if (ms > -WALKON_AFTER_S * 1000 && ms <= WALKON_S * 1000) return 'walkon';
+            if (ms > 0 && ms <= WARMUP_S * 1000) return 'warmup';
+            if (startOfDay(w.next.start) === startOfDay(w.now) && ms > 0 && !this._isAsleep()) return 'matchday';
         }
         if (this._isAsleep()) return 'sleep';
         if (w.last) {
@@ -557,6 +582,7 @@ export class Face {
             if (!w.last.won && age < 12 * 3600000) return 'gloomy';
         }
         const h = w.now.getHours();
+        if (this._staysUp()) return 'idle';
         if (h >= 22 || h < 8) return 'drowsy';
         return 'idle';
     }
@@ -568,13 +594,15 @@ export class Face {
         const mood = this.deriveMood();
         if (mood !== this.mood) { this.mood = mood; this._emit('mood', mood); }
 
+        this._updateLife(dt);
+
         // autonomous life: blinks and glances when nothing bigger runs
         const asleep = mood === 'sleep';
         if (!asleep && this.t > this.nextBlink) {
             this._startAct(Math.random() < 0.15 ? 'doubleBlink' : 'blink');
             this.nextBlink = this.t + 2.2 + Math.random() * 4;
         }
-        if (!asleep && !w.live && this.t > this.nextGlance) {
+        if (!asleep && !w.live && this.t > this.nextGlance && !this.acts.some(a => a.def.priority > 0)) {
             this._startAct('glance', { x: (Math.random() - 0.5) * 1.6, y: (Math.random() - 0.5) * 0.8 });
             this.nextGlance = this.t + 3 + Math.random() * 6;
         }
@@ -592,13 +620,14 @@ export class Face {
             const k = a.def.priority === 0 ? 1 : Math.min(1, s / 0.18, (a.dur - s) / 0.35);
             for (const key in ap) p[key] = lerp(p[key], ap[key], clamp(k, 0, 1));
         }
+        this._lifePose(p);
         // tilt: gravity pulls the eyes
         if (w.tilt) { p.lookX = clamp(p.lookX + w.tilt * 0.8, -1, 1); p.faceX += w.tilt * 6; }
         this.pose = p;
 
         // particles
         for (const q of this.particles) {
-            q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 260 * dt; q.rot += q.vr * dt; q.life -= dt;
+            q.x += q.vx * dt; q.y += q.vy * dt; q.vy += (q.g ?? 260) * dt; q.rot += q.vr * dt; q.life -= dt;
         }
         this.particles = this.particles.filter(q => q.life > 0 && q.y < SIZE + 40);
         if (mood === 'victory' && Math.random() < dt * 6) this._spawn(1, 1, 0.4);
@@ -630,6 +659,8 @@ export class Face {
         g.beginPath(); g.arc(SIZE / 2, SIZE / 2, SIZE / 2, 0, 6.2832); g.clip();
 
         if (this.card && this.t >= this.card.t0) { this._drawCard(g, this.card); g.restore(); return; }
+        const pen = new Pen(g);
+        this._drawLifeBack(pen);
         // the score strip takes the bottom; lift the face a little to make room
         const strip = w.live && w.scoreStrip && w.net === 'ok' && !this.goalFlash;
         if (strip) g.translate(0, -14);
@@ -642,15 +673,18 @@ export class Face {
         this._drawDecorations(g, p);
         this._drawEyes(g, p);
         this._drawMouth(g, p);
+        this._drawHeadwear(pen);
 
         g.restore();
         g.save();
         g.beginPath(); g.arc(SIZE / 2, SIZE / 2, SIZE / 2, 0, 6.2832); g.clip();
         this._drawParticles(g);
+        this._drawLifeTop(pen);
         if (this.goalFlash) this._drawGoalText(g, this.goalFlash);
         else if (w.live && w.scoreStrip && w.net === 'ok') this._drawScoreStrip(g, w.live);
         if (w.net === 'updating') this._drawProgressRing(g, w.updateProgress);
         if (w.net === 'portal') this._drawSystemText(g, 'SETUP', 'anslut till Hejaklack-Setup');
+        if (w.net === 'portalretry') this._drawSystemText(g, 'WIFI SVARAR INTE', 'anslut till Hejaklack-Setup');
         if (w.net === 'nodata') this._drawSystemText(g, 'INGEN DATA', 'shl.se svarar inte');
         if (w.net === 'connecting') this._drawSystemText(g, 'ANSLUTER', 'wifi');
         g.restore();
@@ -675,9 +709,10 @@ export class Face {
             if (special < 1) {
                 g.save();
                 g.globalAlpha = 1 - special;
-                if (p.eyeHappy > 0.01) {
+                const happy = e.side > 0 ? Math.max(p.eyeHappy, p.wink) : p.eyeHappy;
+                if (happy > 0.01) {
                     // morph: the open eye flattens while the ∩ arc grows out of it
-                    const k = clamp(p.eyeHappy, 0, 1);
+                    const k = clamp(happy, 0, 1);
                     if (k < 0.9) this._drawOpenEye(g, e, p, open * (1 - k), true);
                     this._drawHappyArc(g, e, k);
                 } else {
@@ -1040,6 +1075,8 @@ export class Face {
     }
 }
 
+Object.assign(Face.prototype, lifeMethods);
+
 // ── primitives ───────────────────────────────────────────────────────────────
 function roundRect(g, x, y, w, h, r) {
     r = Math.min(r, w / 2, h / 2);
@@ -1061,8 +1098,8 @@ function drop(g, x, y, r) {
 
 export const MOOD_LABELS = {
     idle: 'Vardag', sleep: 'Sover', drowsy: 'Sömnig', proud: 'Vann senast', gloomy: 'Förlorade senast',
-    matchday: 'Matchdag', walkon: 'Intåg', live: 'Match pågår', leading: 'Leder', trailing: 'Ligger under',
+    matchday: 'Matchdag', warmup: 'Uppvärmning', walkon: 'Intåg', live: 'Match pågår', leading: 'Leder', trailing: 'Ligger under',
     tense: 'Slutspurt', pp: 'Powerplay', pk: 'Boxplay', intermission: 'Paus', overtime: 'Övertid',
     shootout: 'Straffar', victory: 'Segerdans', defeat: 'Förlust', held: 'Upplyft',
-    boot: 'Startar', portal: 'Setup', connecting: 'Ansluter', nodata: 'Ingen data', updating: 'Uppdaterar',
+    boot: 'Startar', portal: 'Setup', portalretry: 'WiFi svarar inte', connecting: 'Ansluter', nodata: 'Ingen data', updating: 'Uppdaterar',
 };
