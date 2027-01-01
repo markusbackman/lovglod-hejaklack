@@ -19,14 +19,14 @@ jobs:
       run:
         working-directory: firmware
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
       - name: Cache the PlatformIO toolchain
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.platformio
           key: pio-${{ runner.os }}-${{ hashFiles('firmware/platformio.ini') }}
@@ -39,7 +39,7 @@ jobs:
         run: pio run -e ${{ matrix.board }}
 
       - name: Upload binary
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: firmware-${{ matrix.board }}-${{ github.sha }}
           path: firmware/.pio/build/${{ matrix.board }}/firmware.bin
@@ -51,8 +51,8 @@ jobs:
       run:
         working-directory: firmware
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - name: Render every expression on the host
@@ -60,7 +60,7 @@ jobs:
           pip install pillow
           PYTHON=python tools/host_render.sh lcd146 klassisk
           PYTHON=python tools/host_render.sh lcd128 klassisk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: faces-${{ github.sha }}
           path: firmware/build/host/*/sheet.png
