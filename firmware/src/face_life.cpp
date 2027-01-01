@@ -9,7 +9,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 static constexpr float C = 206, TAU = 6.2831853f;
-static constexpr uint32_t ICE = 0x9EC5FF, SNOW = 0xFFFFFF, RED_HAT = 0xC8202C, PUCK = 0x3A3F42, PUCK_TOP = 0x5C6468,
+static constexpr uint32_t ICE = 0x9EC5FF, SNOW = 0xFFFFFF, RED_HAT = 0xC8202C, PUCK = 0x3A3F42, PUCK_TOP = 0x5C6468, PUCK_LIT = 0xA9B4BA,
                           AURORA = 0x3FD6A0;
 static constexpr float PAUSE_S = 17 * 60, PAUSE_OT_S = 90;
 
@@ -91,17 +91,58 @@ static void trophy(Pen &pen, const Colors &col, float x, float y, float k, float
     pen.rrect(x - 24 * k, y + 24 * k, 48 * k, 11 * k, 3, g, a);
     pen.line(Vec{x - 18 * k, y - 29 * k}, Vec{x - 15 * k, y - 11 * k}, 5 * k, SNOW, a * 0.7f);
 }
-// One player skating: helmet, green jersey with gold stripes, stick.
-static void skater(Pen &pen, const Colors &col, float x, float y, float k, float stride) {
+// One player skating: helmet, green jersey with gold stripes, stick. dir −1 skates left.
+static void skater(Pen &pen, const Colors &col, float x, float y, float k, float stride, float dir, uint32_t jersey, uint32_t trim) {
+    const float d = k * dir;
     const float b = fabsf(sinf(stride)) * -4 * k, sw = sinf(stride) * 9 * k;
-    pen.line(Vec{x - 2 * k, y + 20 * k + b}, Vec{x - 8 * k - sw, y + 40 * k}, 8 * k, col.text);
-    pen.line(Vec{x + 4 * k, y + 20 * k + b}, Vec{x + 8 * k + sw, y + 40 * k}, 8 * k, col.text);
-    pen.rrect(x - 15 * k, y - 8 * k + b, 31 * k, 33 * k, 10 * k, col.label);
-    pen.rrect(x - 15 * k, y + 9 * k + b, 31 * k, 6 * k, 0, col.accent);
-    pen.line(Vec{x + 9 * k, y + 3 * k + b}, Vec{x + 24 * k, y + 14 * k + b}, 8 * k, col.label);
-    pen.line(Vec{x + 20 * k, y + 2 * k + b}, Vec{x + 38 * k, y + 40 * k}, Vec{x + 48 * k, y + 40 * k}, 3.4f * k, col.accent);
-    pen.circle(x + 5 * k, y - 18 * k + b, 11 * k, col.text);
-    pen.rrect(x + 5 * k, y - 20 * k + b, 12 * k, 6 * k, 2, col.mouthInside);
+    pen.line(Vec{x - 2 * d, y + 20 * k + b}, Vec{x - 8 * d - sw, y + 40 * k}, 8 * k, col.text);
+    pen.line(Vec{x + 4 * d, y + 20 * k + b}, Vec{x + 8 * d + sw, y + 40 * k}, 8 * k, col.text);
+    pen.rrect(x - 15 * k, y - 8 * k + b, 31 * k, 33 * k, 10 * k, jersey);
+    pen.rrect(x - 15 * k, y + 9 * k + b, 31 * k, 6 * k, 0, trim);
+    pen.line(Vec{x + 9 * d, y + 3 * k + b}, Vec{x + 24 * d, y + 14 * k + b}, 8 * k, jersey);
+    pen.line(Vec{x + 20 * d, y + 2 * k + b}, Vec{x + 38 * d, y + 40 * k}, Vec{x + 48 * d, y + 40 * k}, 3.4f * k, trim);
+    pen.circle(x + 5 * d, y - 18 * k + b, 11 * k, col.text);
+    pen.rrect(x + 5 * k + (dir < 0 ? -22 * k : 0), y - 20 * k + b, 12 * k, 6 * k, 2, col.mouthInside);
+}
+static void skater(Pen &pen, const Colors &col, float x, float y, float k, float stride) {
+    skater(pen, col, x, y, k, stride, 1, col.label, col.accent);
+}
+// A mitten, thumb on the inside: side −1 is the left one.
+static void mitten(Pen &pen, const Colors &col, float x, float y, float k, float side) {
+    pen.ellipse(x - side * 31 * k, y + 8 * k, 14 * k, 21 * k, col.label);
+    pen.rrect(x - 32 * k, y - 48 * k, 64 * k, 84 * k, 30 * k, col.label);
+    pen.rrect(x - 29 * k, y + 30 * k, 58 * k, 24 * k, 8 * k, col.accent);
+}
+// One against one: the skater, the puck, the goalie and the net. The shot goes
+// 1.7 s in. Our player shoots to the right, theirs to the left.
+static float kickX(float s) { return mix(-150, 2, easeIO(clampf(s / 1.6f, 0, 1))); }
+static Vec kickPuck(float s, bool goal) {
+    if (s < 1.7f) return {kickX(s) + 46 + wob(s, 2.2f) * 5, 376};
+    if (s < 2) return {mix(48, goal ? 124 : 92, (s - 1.7f) / 0.3f), mix(376, goal ? 322 : 350, (s - 1.7f) / 0.3f)};
+    if (goal) return {124, fminf(374, 322 + 150 * (s - 2) * (s - 2))};
+    return {mix(92, 20, easeO(clampf((s - 2) / 0.7f, 0, 1))), mix(350, 378, clampf((s - 2) / 0.4f, 0, 1))};
+}
+static void kick(Pen &pen, const Colors &col, float s, bool us, bool goal, float a) {
+    const float d = us ? 1 : -1;
+    auto X = [&](float v) { return C + d * v; };
+    const Vec q = kickPuck(s, goal);
+    const uint32_t ours = col.label, gold = col.accent;
+    pen.line(Vec{60, 382}, Vec{352, 382}, 3, col.dim, 0.5f * a);
+    for (int i = 0; i < 4; i++) pen.line(Vec{X(106 + i * 11), 308}, Vec{X(106 + i * 11), 380}, 1.6f, col.dim, 0.7f * a);
+    for (int i = 0; i < 4; i++) pen.line(Vec{X(104), 322.0f + i * 16}, Vec{X(144), 322.0f + i * 16}, 1.6f, col.dim, 0.7f * a);
+    if (goal && s > 2) pen.glow(X(124), 340, 0, 80, us ? gold : ICE, 0.7f * a * fabsf(wob(s, 1.5f)));
+    const Vec frame[4] = {{X(100), 380}, {X(100), 306}, {X(146), 306}, {X(146), 380}};
+    pen.line(frame, 4, 5, col.text, a);
+    // the goalie reaches: the right way on a save, down and too late on a goal
+    const float r = clampf((s - 1.75f) / 0.25f, 0, 1), gx = X(88 + (goal ? -10 : 0) * r), gy = 346 + (goal ? 14 : -3) * r;
+    const uint32_t gj = us ? ICE : ours, gt = us ? col.text : gold;
+    pen.line(Vec{gx, gy}, Vec{gx - d * 20, gy + (goal ? 14 : -14) * r}, 9, gj, a);
+    pen.rrect(gx - 14, gy - 12, 28, 30, 9, gj, a);
+    pen.rrect(gx - 16, gy + 14, 14, 376 - gy - 6, 4, gt, a);
+    pen.rrect(gx + 2, gy + 14, 14, 376 - gy - 6, 4, gt, a);
+    pen.circle(gx, gy - 21, 11, col.text, a);
+    skater(pen, col, X(kickX(s)), 340, 0.95f, s < 1.6f ? s * 9 : 1, d, us ? ours : ICE, us ? gold : col.text);
+    pen.ellipse(X(q.x), q.y, 9, 5, s > 1.7f && s < 2.1f ? col.text : PUCK_LIT, a);
 }
 
 // ── acts ────────────────────────────────────────────────────────────────────
@@ -125,6 +166,28 @@ static float mugY(float s) {
     return s < 1.2f ? mix(470, 348, easeO(s / 1.2f)) : s < 2.8f ? 348 : s < 3.5f ? mix(348, 290, easeIO((s - 2.8f) / 0.7f))
          : s < 5.0f ? 290 : s < 5.7f ? mix(290, 348, easeIO((s - 5.0f) / 0.7f)) : s < 7.3f ? 348
          : mix(348, 480, easeI(clampf((s - 7.3f) / 1.1f, 0, 1)));
+}
+
+// How far the mittens part, 0 … 1
+static float lookPeek(float s) { return fmaxf(bump((s - 1.9f) / 1.1f), ramp(s, 3.9f, 4.2f) * (1 - ramp(s, 5.0f, 5.3f))); }
+// Watching a penalty: the eyes stay on the puck.
+static Pose kickPose(float s, bool us, bool goal) {
+    const float d = us ? 1 : -1, after = ramp(s, 2.05f, 2.35f);
+    const Vec q = kickPuck(s, goal);
+    Pose p = Pose::partial();
+    p.lookX = clampf(d * q.x / 130, -1, 1); p.lookY = 0.55f; p.eyeOpen = 1.15f; p.eyeH = 1.1f; p.mouthW = 0.6f; p.mouthCurve = 0;
+    p.mouthOpen = 0.15f + 0.35f * bump((s - 1.6f) / 0.6f); p.sweat = 1 - after; p.faceScale = 0.74f; p.faceY = -22;
+    if (us && goal) {
+        p.star = after; p.mouthOpen = mix(p.mouthOpen, 1, after); p.mouthCurve = 0.95f * after; p.mouthW = mix(0.6f, 1.2f, after);
+        p.tongue = after; p.blush = after; p.faceY = -2 - 12 * fabsf(wob(s, 1.7f)) * after;
+        return p;
+    }
+    if (!us && !goal) { p.eyeHappy = after; p.mouthCurve = 0.9f * after; p.mouthW = mix(0.6f, 1.1f, after); p.blush = after; return p; }     // phew
+    const float chin = us || !goal ? 0 : ramp(s, 3.9f, 4.5f);     // it isn't over: chin up
+    p.lookX *= 1 - after; p.eyeOpen = mix(1.15f, mix(0.65f, 1, chin), after);
+    p.browL = p.browR = mix(0, mix(-0.3f, 0.25f, chin), after);
+    p.mouthCurve = mix(0, mix(-0.5f, 0.35f, chin), after); p.mouthW = mix(0.6f, 0.85f, after);
+    return p;
 }
 
 Pose lifeActPose(uint8_t id, float u, float s) {
@@ -265,6 +328,43 @@ Pose lifeActPose(uint8_t id, float u, float s) {
             p.faceY = 18 + 5 * puff - fabsf(wob(s, 1.5f)) * 8 * glad;
             break;
         }
+        // ── overtime and shootout ──
+        case A_OVERTIME_START: {
+            const float k = ramp(s, 0.7f, 1.1f);
+            p.eyeOpen = mix(1.3f, 0.95f, k); p.eyeH = mix(1.25f, 1, k); p.squint = 0.3f * k; p.browL = p.browR = 0.28f * k;
+            p.lookX = wob(s, 0.35f) * 0.6f * k; p.lookY = 0.3f * k; p.mouthOpen = 0.35f * (1 - k); p.mouthCurve = mix(0, 0.55f, k);
+            p.mouthW = mix(0.55f, 1, k); p.faceScale = 0.76f; p.faceY = 2 - fabsf(wob(s, 1.1f)) * 6 * k;
+            break;
+        }
+        case A_SHOOTOUT_START: {
+            const float gulp = bump((s - 1.6f) / 0.7f);
+            p.eyeOpen = 1.15f - 0.2f * gulp; p.eyeH = 1.15f; p.eyeW = 0.95f; p.lookX = s < 2.6f ? 0 : wob(s - 2.6f, 0.4f) * 0.7f;
+            p.lookY = s < 2.6f ? 0 : 0.5f; p.mouthOpen = 0.25f * gulp; p.mouthCurve = 0; p.mouthW = 0.55f; p.mouthWavy = 0.5f;
+            p.faceScale = 0.76f; p.faceY = 2 + 7 * gulp; p.sweat = 1;
+            break;
+        }
+        case A_SO_SHOT_US:   return kickPose(s, true, false);
+        case A_SO_SHOT_THEM: return kickPose(s, false, false);
+        case A_SO_GOAL_US:   return kickPose(s + 1.7f, true, true);
+        case A_SO_GOAL_THEM: return kickPose(s + 1.7f, false, true);
+        case A_CANT_LOOK: {
+            const float pk = lookPeek(s), k = hold(u, 0.1f, 0.9f);
+            p.eyeOpen = 1.1f; p.eyeH = 1; p.lookX = 0.5f * pk * (s > 3.4f ? 1 : -1); p.lookY = 0.2f; p.mouthOpen = 0.12f * k; p.mouthCurve = -0.1f;
+            p.mouthW = 0.7f; p.mouthWavy = 0.9f * k; p.faceX = wob(s, 4) * 1.5f * k; p.sweat = 1;
+            break;
+        }
+        case A_NAILS: {
+            const float k = hold(u, 0.12f, 0.88f);
+            p.eyeOpen = 1.15f; p.lookX = wob(s, 0.7f) * 0.9f * k; p.browL = p.browR = -0.2f * k; p.mouthOpen = 0.3f * k; p.mouthCurve = 0;
+            p.mouthW = 0.8f; p.mouthWavy = 0.5f * k; p.mouthX = wob(s, 5) * 2 * k;
+            break;
+        }
+        case A_HOPE: {
+            const float k = hold(u, 0.12f, 0.88f);
+            p.eyeOpen = 1 - k; p.mouthOpen = 0.14f * fabsf(wob(s, 2)) * k; p.mouthCurve = 0.25f; p.mouthW = 0.5f; p.lookX = 0;
+            p.faceY = -20 * k; p.sweat = 0; p.blush = 0.6f * k;
+            break;
+        }
         case A_WELCOME: {
             const float k = hold(u, 0.05f, 0.9f);
             p.eyeHappy = k; p.mouthOpen = 0.9f * k; p.mouthCurve = 0.9f; p.mouthW = 1.25f; p.tongue = k; p.blush = k; p.question = 0;
@@ -375,8 +475,67 @@ void Face::drawProps(Pen &pen, const Act &act, float s, float a) const {
             for (float side : {-1.0f, 1.0f}) heart(pen, C + side * w, 348, 12 + 2 * fabsf(wob(s, 1.1f)), colors.heart, k);
             break;
         }
+        case A_OVERTIME_START:
+            for (int i = 0; i < 3; i++)
+                skater(pen, colors, mix(-170, 128, easeO(ramp(s, 0.5f, 2))) + i * 78 + 420 * easeI(ramp(s, 2.6f, 3.4f)), 338, 0.95f,
+                       s < 2 || s > 2.6f ? s * 9 + i * 1.3f : i);
+            pen.text(F_A34, "NÄSTA MÅL VINNER", C, 344, colors.text, ramp(s, 3.2f, 3.6f) * a);
+            break;
+        case A_SHOOTOUT_START: {
+            const float q = fminf(s * 0.5f, 0.55f);
+            if (s > 1.2f) kick(pen, colors, s < 4.6f ? q * ramp(s, 1.2f, 2.4f) : q, true, false, a * ramp(s, 1.2f, 1.8f));
+            break;
+        }
+        case A_SO_SHOT_US:   kick(pen, colors, s, true, false, a); break;
+        case A_SO_SHOT_THEM: kick(pen, colors, s, false, false, a); break;
+        case A_SO_GOAL_US:   kick(pen, colors, s + 1.7f, true, true, a); break;
+        case A_SO_GOAL_THEM: kick(pen, colors, s + 1.7f, false, true, a); break;
+        case A_CANT_LOOK: {
+            const float y = 168 + 330 * (1 - easeO(ramp(s, 0, 0.6f))) + 330 * easeI(ramp(s, 5.5f, 6.2f)), pk = lookPeek(s);
+            const float pk2 = s > 3.4f ? pk : 0;                  // first one eye, then both
+            mitten(pen, colors, C - 84 - 12 * pk, y + 66 * pk, 1.45f, -1);
+            mitten(pen, colors, C + 84 + 12 * pk2, y + 66 * pk2, 1.45f, 1);
+            break;
+        }
+        case A_NAILS: {
+            const float y = 296 + 190 * (1 - easeO(ramp(s, 0, 0.5f))) + 190 * easeI(ramp(s, 4.4f, 5));
+            mitten(pen, colors, C - 36, y + wob(s, 5) * 3, 0.72f, -1);
+            mitten(pen, colors, C + 36, y + wob(s, 5, 1.6f) * 3, 0.72f, 1);
+            break;
+        }
+        case A_HOPE: {
+            const float y = 294 + 190 * (1 - easeO(ramp(s, 0, 0.6f))) + 190 * easeI(ramp(s, 4.7f, 5.4f));
+            for (float sd : {-1.0f, 1.0f})
+                for (int i = 0; i < 2; i++) {
+                    const float k = frac(s * 0.34f + i / 2.0f + (sd > 0 ? 0.25f : 0));
+                    heart(pen, C + sd * (70 + 40 * k), 300 - 170 * k, 9, colors.accent, a * bump(k));
+                }
+            mitten(pen, colors, C - 15, y, 0.78f, 1);
+            mitten(pen, colors, C + 15, y, 0.78f, -1);
+            break;
+        }
         default: break;
     }
+}
+
+bool Face::staged() const {
+    for (int i = 0; i < mActCount; i++) if (mActs[i].id >= A_OVERTIME_START && mActs[i].id <= A_SO_GOAL_THEM) return true;
+    return false;
+}
+// A penalty in the shootout. The feed may send the shot, the goal or both, in
+// either order; twenty seconds is less than one side's next try.
+void Face::kicked(bool us, bool goal) {
+    Kick *l = mKickCount ? &mKicks[mKickCount - 1] : nullptr;
+    if (l && l->us == us && mT - l->t < 20) {
+        if (!goal && l->goal) return;
+        l->goal = l->goal || goal;
+    } else {
+        if (mKickCount == MAX_KICKS) { memmove(mKicks, mKicks + 1, sizeof(Kick) * (MAX_KICKS - 1)); mKickCount--; }
+        mKicks[mKickCount++] = {us, goal, mT};
+    }
+    startAct(goal ? (us ? A_SO_GOAL_US : A_SO_GOAL_THEM) : us ? A_SO_SHOT_US : A_SO_SHOT_THEM);
+    mBanner[0] = 0;
+    if (goal && us) { say("JAAA!", 4.4f); spawn(60, 0.5f, 1); }
 }
 
 void Face::snowfall(Pen &pen, int n, float a) const {
@@ -502,8 +661,27 @@ void Face::updateLife(float dt) {
             say("GOD MORGON!", 6.6f);
         }
         if (mood == Mood::Intermission) mPauseT0 = mT;
+        if (mood == Mood::Victory || mood == Mood::Defeat) mEndT0 = mT;
+        if ((mood == Mood::Overtime || mood == Mood::Shootout) && mExtra != mood) {
+            mExtra = mood; mKickCount = 0; mPressure = 0;
+            mNextNerve = mT + 14;
+            if (mood == Mood::Shootout) event(Ev::ShootoutStart);
+            else if (w.live.clock < 60) event(Ev::OvertimeStart);
+        }
         mPrevMood = mood;
         mHadMood = true;
+    }
+
+    if (!w.live.valid) mExtra = Mood::Live;
+    // nerves: it can't sit still when the next goal decides
+    if (mood == Mood::Overtime || mood == Mood::Shootout) {
+        if (occupied) mNextNerve = fmaxf(mNextNerve, mT + 4);
+        else if (mT > mNextNerve) {
+            uint8_t id;
+            do id = A_CANT_LOOK + (int)(frand() * 3) % 3; while (id == mLastNerve);
+            startAct(mLastNerve = id);
+            mNextNerve = mT + 11 + frand() * 12;
+        }
     }
 
     // marks on the way to puck drop
@@ -542,6 +720,8 @@ void Face::updateLife(float dt) {
     if (mBanner[0] && mT > mBannerT0 + mBannerDur) mBanner[0] = 0;
 }
 float Face::tension() const {
+    if (mMood == Mood::Overtime && world.live.valid) return 0.3f + 0.6f * clampf(world.live.clock / 300.0f, 0, 1);
+    if (mMood == Mood::Shootout) return 0.75f;
     return mMood == Mood::Tense && world.live.valid ? powf(clampf((world.live.clock - 720) / 480.0f, 0, 1), 1.6f) : 0;
 }
 void Face::firework() {
@@ -591,7 +771,7 @@ void Face::drawRim(Pen &pen) const {
     const Holiday hol = holiday();
     const Mood mood = mMood;
 
-    if (mGoalFlash) { ring(wob(t, 0.9f) > 0 ? colors.label : colors.accent, 0.25f + 0.5f * fabsf(wob(t, 0.9f))); return; }
+    if (mGoalFlash) { ring(wob(t, 0.9f) > 0 ? colors.label : colors.accent, 0.25f + 0.5f * fabsf(wob(t, 0.9f))); if (extra()) party(pen); return; }
     if (hol != Holiday::None && mood != Mood::Sleep && mood != Mood::Matchday && mood != Mood::Warmup && mood != Mood::Walkon) {
         drawHolidayRim(pen, hol, breath);
         return;
@@ -604,7 +784,13 @@ void Face::drawRim(Pen &pen) const {
         case Mood::Drowsy:  ring(colors.accent, 0.08f + 0.14f * breath + warm); break;
         case Mood::Gloomy:  ring(colors.label, 0.08f + 0.14f * breath + warm); break;
         case Mood::Proud:   ring(colors.label, 0.18f + 0.27f * breath + warm); comets(pen, 0.9f); break;
-        case Mood::Victory: ring(colors.label, 0.35f + 0.3f * breath); comets(pen, 1); break;
+        case Mood::Victory: ring(colors.label, 0.35f + 0.3f * breath); if (extra()) party(pen); else comets(pen, 1); break;
+        case Mood::Defeat:                                        // so close: the lights go out, one by one
+            if (extra()) {
+                const float n = (t - mEndT0) * 7;
+                seats(pen, [&](int i, float) -> Seat { return {ICE, i * 37 % 60 < n ? 0.07f : 0.7f, 3.6f}; });
+            }
+            break;
         case Mood::Sleep:   drawNight(pen); break;
         case Mood::Matchday:
         case Mood::Warmup: {
@@ -651,8 +837,20 @@ void Face::drawRim(Pen &pen) const {
             seats(pen, [&](int i, float d) -> Seat { return {colors.accent, d < 1 - k ? 0.75f + 0.2f * wob(t, 0.2f, i) : 0.1f, 3.6f}; });
             break;
         }
-        case Mood::Overtime:
-        case Mood::Shootout: {                                    // tug of war, home on the left as on TV
+        case Mood::Shootout: {                                    // a dark arena, and two spotlights looking for the next one
+            const float ph = mBeat, b = fmaxf(bump(ph / 0.2f), 0.6f * bump((ph - 0.24f) / 0.2f));
+            const float s1 = wob(t, 0.09f) * 2.6f, s2 = wob(t, 0.07f, 2) * 2.6f;
+            pen.glow(C, 400, 0, 170, colors.text, 0.2f);          // the ice
+            ring(colors.accent, 0.3f * b);
+            seats(pen, [&](int i, float) -> Seat {
+                const float an = (i > 30 ? i - 60 : i) / 60.0f * TAU, k = fmaxf(0, 1 - fminf(fabsf(an - s1), fabsf(an - s2)) / 0.34f);
+                return {k > 0 ? colors.text : colors.dim, 0.25f + 0.75f * k, 3.4f + 1.8f * k};
+            });
+            break;
+        }
+        case Mood::Overtime: {                                    // tug of war, home on the left as on TV, to a heartbeat
+            const float ph = mBeat, h = fmaxf(bump(ph / 0.2f), 0.6f * bump((ph - 0.24f) / 0.2f));
+            ring(colors.accent, 0.08f + (0.2f + 0.35f * tension()) * h);
             const float b = clampf((L.home ? 1 : -1) * mPressure * 0.45f + 0.13f * wob(t, 0.23f) + 0.07f * wob(t, 0.61f, 1), -0.8f, 0.8f);
             seats(pen, [&](int i, float) -> Seat {
                 const float x = cosf(-KPI / 2 + i / 60.0f * TAU);
@@ -666,6 +864,13 @@ void Face::drawRim(Pen &pen) const {
     // a shot lights the end it was aimed at
     if (id == A_SHOT_US)   pen.glow(412, 200, 0, 130, colors.label, 0.7f * bump((t - act->t0) / 1.2f));
     if (id == A_SHOT_THEM) pen.glow(0, 200, 0, 130, ICE, 0.6f * bump((t - act->t0) / 1.2f));
+}
+void Face::party(Pen &pen) const {                                // won it in extra time: gold and green race round the rim
+    const float t = mT;
+    seats(pen, [&](int i, float) -> Seat {
+        const float v = i / 20.0f - t * 0.7f, k = frac(v);
+        return {(int)floorf(v) & 1 ? colors.label : colors.accent, 0.25f + 0.75f * k, 3.2f + 2.4f * k};
+    });
 }
 void Face::drawNight(Pen &pen) const {
     // northern lights from September to March, otherwise a summer-night sky
@@ -774,6 +979,18 @@ void Face::drawLifeTop(Raster &r) const {
             pen.text(F_A56, buf, C, 354, colors.text);
         }
     }
+    if (mood == Mood::Shootout && mKickCount && !staged()) {      // how the penalties went, home on the left
+        int n[2] = {0, 0}, seen[2] = {0, 0};
+        for (int i = 0; i < mKickCount; i++) n[mKicks[i].us ? 0 : 1]++;
+        for (int i = 0; i < mKickCount; i++) {
+            const Kick &q = mKicks[i];
+            const int j = q.us ? 0 : 1;
+            const float x = C + (q.us == w.live.home ? -1 : 1) * (30 + 22 * (n[j] - 1 - seen[j]++));
+            if (fabsf(x - C) > 125) continue;
+            if (q.goal) pen.circle(x, 322, 8, q.us ? colors.accent : ICE);
+            else pen.arc(x, 322, 6.5f, 0, TAU, 2.6f, colors.dim);
+        }
+    }
     if (mBanner[0] && !mGoalFlash) {
         const float s = t - mBannerT0, in = easeO(ramp(s, 0, 0.35f)), a = in * (1 - easeI(ramp(s, mBannerDur - 0.5f, mBannerDur)));
         FontId f = F_A30;
@@ -800,7 +1017,9 @@ void Face::lifePose(Pose &p) const {
     auto shrink = [&](float k, float dy) { p.faceScale *= k; p.faceY += dy; };
     const bool big = busy();
     const Holiday hol = holiday();
-    if (mMood == Mood::Walkon) { if (left <= 10 && left > 0) shrink(0.72f, 16); else shrink(0.78f, 2); }
+    if (mMood == Mood::Shootout && !big) shrink(0.9f, -14);
+    else if ((mMood == Mood::Victory || mMood == Mood::Defeat) && extra() && mBanner[0] && !mGoalFlash) shrink(0.82f, 22);
+    else if (mMood == Mood::Walkon) { if (left <= 10 && left > 0) shrink(0.72f, 16); else shrink(0.78f, 2); }
     else if ((mMood == Mood::Matchday || mMood == Mood::Warmup) && left <= ARENA_S && !big) shrink(0.94f, -14);
     else if (hol == Holiday::NewYear && !big) {
         const long s = newYearS();

@@ -445,6 +445,7 @@ export class Face {
         if (['tap', 'longPress', 'lift', 'motion'].includes(name)) this.lastTouch = this.t;
         switch (name) {
             case 'goalUs': {
+                if (w.live && w.live.state === 'shootout') { this._kick(true, true); break; }
                 const weight = clamp(payload.weight ?? 0.5, 0, 1);
                 const dur = lerp(7, 22, weight) * (payload.speed ?? 1);
                 this._startAct('goalUs', { ...payload, weight }, dur);
@@ -452,15 +453,16 @@ export class Face {
                 this.goalFlash = { t0: this.t + 0.7, dur: dur - 0.7, weight, ...payload };
                 break;
             }
-            case 'goalThem': this._startAct('goalThem'); break;
+            case 'goalThem': if (w.live && w.live.state === 'shootout') this._kick(false, true); else this._startAct('goalThem'); break;
             case 'penaltyUs': this._startAct('penaltyUs'); break;
             case 'penaltyThem': this._startAct('penaltyThem'); break;
-            case 'shotUs': this.pressure = clamp(this.pressure + 0.35, -1, 1); this._startAct('shotUs'); break;
-            case 'shotThem': this.pressure = clamp(this.pressure - 0.35, -1, 1); this._startAct('shotThem'); break;
-            case 'faceoff': this._startAct('faceoff'); this._say('NEDSLÄPP!', 2.2); break;
+            case 'shotUs': if (w.live && w.live.state === 'shootout') { this._kick(true, false); break; } this.pressure = clamp(this.pressure + 0.35, -1, 1); this._startAct('shotUs'); break;
+            case 'shotThem': if (w.live && w.live.state === 'shootout') { this._kick(false, false); break; } this.pressure = clamp(this.pressure - 0.35, -1, 1); this._startAct('shotThem'); break;
+            case 'faceoff': if (w.live && w.live.state === 'overtime') break;      // ÖVERTID! says it
+                this._startAct('faceoff'); this._say('NEDSLÄPP!', 2.2); break;
             case 'periodEnd': this._startAct('periodEnd'); break;
-            case 'finalWin': this._startAct('finalWin'); this._burst(180, 1); break;
-            case 'finalLoss': this._startAct('finalLoss'); break;
+            case 'finalWin': this._startAct('finalWin'); this._burst(180, 1); if (this.extra) this._say(this.extra === 'shootout' ? 'VINST PÅ STRAFFAR!' : 'VINST I ÖVERTID!', 9); break;
+            case 'finalLoss': this._startAct('finalLoss'); if (this.extra) this._say('SÅ NÄRA!', 6); break;
 
             case 'tap':
                 if (this.card) this._nextCard();                 // already reading: flip the page
@@ -495,6 +497,8 @@ export class Face {
             case 'rankUp': this._startAct('rankUp'); this._say(w.table ? `UPPE PÅ PLATS ${w.table.pos}!` : 'UPPÅT!', 4.8); this._burst(40, 0.3); break;
             case 'rankDown': this._startAct('rankDown'); this._say(w.table ? `NERE PÅ PLATS ${w.table.pos}` : 'NEDÅT', 3.8); break;
             case 'penaltyKilled': this._startAct('penaltyKilled'); this._say('BRA KÄMPAT!', 3.2); break;
+            case 'overtimeStart': this._startAct('overtimeStart'); this._say('ÖVERTID!', 5.6); break;
+            case 'shootoutStart': this._startAct('shootoutStart'); this._say('STRAFFAR!', 5.6); break;
             case 'welcome': this._startAct('welcome'); this._say('HEJ!', 13.6); this._burst(140, 0.8); break;
             default:
                 if (ACTS[name] && ACTS[name].priority === 1) this._startAct(name);      // a moment, asked for
@@ -598,7 +602,7 @@ export class Face {
 
         // autonomous life: blinks and glances when nothing bigger runs
         const asleep = mood === 'sleep';
-        if (!asleep && this.t > this.nextBlink) {
+        if (!asleep && this.t > this.nextBlink && !this.acts.some(a => a.name === 'hope')) {   // those eyes stay shut
             this._startAct(Math.random() < 0.15 ? 'doubleBlink' : 'blink');
             this.nextBlink = this.t + 2.2 + Math.random() * 4;
         }
@@ -681,7 +685,7 @@ export class Face {
         this._drawParticles(g);
         this._drawLifeTop(pen);
         if (this.goalFlash) this._drawGoalText(g, this.goalFlash);
-        else if (w.live && w.scoreStrip && w.net === 'ok') this._drawScoreStrip(g, w.live);
+        else if (w.live && w.scoreStrip && w.net === 'ok' && !this._stage()) this._drawScoreStrip(g, w.live);
         if (w.net === 'updating') this._drawProgressRing(g, w.updateProgress);
         if (w.net === 'portal') this._drawSystemText(g, 'SETUP', 'anslut till Hejaklack-Setup');
         if (w.net === 'portalretry') this._drawSystemText(g, 'WIFI SVARAR INTE', 'anslut till Hejaklack-Setup');
@@ -925,7 +929,8 @@ export class Face {
         g.textAlign = 'center'; g.textBaseline = 'middle';
         // "MÅL" banner swings at the top
         const n = Math.min(5, 2 + Math.round(f.weight * 3));
-        const text = 'M' + 'Å'.repeat(n) + 'L!';
+        // sudden death: that was the game
+        const text = this.extra && s % 5 > 3 ? 'VI VANN!' : 'M' + 'Å'.repeat(n) + 'L!';
         g.save();
         g.translate(SIZE / 2, 76 - (1 - inK) * 60);
         g.rotate(wob(s, 1.3) * 0.08);

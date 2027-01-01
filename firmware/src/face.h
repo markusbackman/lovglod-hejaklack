@@ -72,7 +72,9 @@ enum class Ev : uint8_t {
     FinalWin, FinalLoss, Tap, LongPress, Lift, PutDown, Shake, Motion, Yawn,
     // moments between games, in the order of A_SMILE … A_LOVE
     Smile, Wink, Puck, Leaf, Snow, Hum, Fika, Dream, Peek, Scarf, Cup, Retell, Love,
-    Morning, Hello, WalkonIn, RankUp, RankDown, PenaltyKilled, Welcome, COUNT
+    Morning, Hello, WalkonIn, RankUp, RankDown, PenaltyKilled, Welcome,
+    // overtime and shootout; the goals and shots of a shootout are GoalUs, ShotUs …
+    OvertimeStart, ShootoutStart, CantLook, Nails, Hope, COUNT
 };
 const char *evKey(Ev e);
 bool evFromKey(const char *key, Ev &out);
@@ -174,6 +176,20 @@ private:
     long     mPrevLeft = 0;
     bool     mHadLeft = false, mHadMood = false;
     Mood     mPrevMood = Mood::Boot;
+    // extra time
+    struct Kick { bool us, goal; float t; };
+    static constexpr int MAX_KICKS = 24;
+    Mood     mExtra = Mood::Live;         // Overtime or Shootout once the game has got there
+    Kick     mKicks[MAX_KICKS];           // penalties seen in the shootout
+    int      mKickCount = 0;
+    float    mNextNerve = 0, mEndT0 = 0;
+    uint8_t  mLastNerve = 0;
+
+    bool    extra() const { return mExtra != Mood::Live; }
+    bool    inShootout() const { return world.live.valid && world.live.state == LiveState::Shootout; }
+    bool    staged() const;               // a scene is playing where the score usually is
+    void    kicked(bool us, bool goal);
+    void    party(Pen &pen) const;
 
     bool    busy() const;                 // something bigger than a blink is running
     bool    acting(uint8_t id) const;

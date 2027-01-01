@@ -22,6 +22,7 @@ const EVENTS = [
   ['peek', 'Kikar fram'], ['scarf', 'Halsduken'], ['cup', 'SM-guldet'], ['retell', 'Berättar om vinsten'],
   ['love', 'Älskar Löven'], ['morning', 'God morgon'], ['hello', 'Hej!'], ['walkonIn', 'Här kommer Löven'],
   ['penaltyKilled', 'Utvisning avtjänad'], ['rankUp', 'Klättrar i tabellen'], ['rankDown', 'Tappar i tabellen'], ['welcome', 'Första starten'],
+  ['overtimeStart', 'Övertid'], ['shootoutStart', 'Straffar'], ['cantLook', 'Vågar inte titta'], ['nails', 'Biter på vantarna'], ['hope', 'Snälla …'],
 ];
 
 // ── helpers ─────────────────────────────────────────────────────────────────

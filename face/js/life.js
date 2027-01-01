@@ -4,7 +4,7 @@
 //
 //    rim        light around the edge: a slow glow between games, green comets
 //               after a win, an arena that fills up on match day, heartbeats
-//               late in a tight third, a tug of war in overtime
+//               late in a tight third, a tug of war in overtime, spotlights in a shootout
 //    countdown  the hours and minutes to puck drop, the team skating in
 //    moments    small scenes between games, picked so that the one you see is
 //               rarely the one you saw last time
@@ -21,7 +21,7 @@ import { SIZE, COLORS, clamp, lerp, easeIO, easeO, easeI, bump, wob, FONT_DISPLA
 
 const C = 206;                                   // centre of the display
 const TAU = 6.2831853;
-const ICE = '#9EC5FF', SNOW = '#FFFFFF', RED_HAT = '#C8202C', PUCK = '#3A3F42', PUCK_TOP = '#5C6468';
+const ICE = '#9EC5FF', SNOW = '#FFFFFF', RED_HAT = '#C8202C', PUCK = '#3A3F42', PUCK_TOP = '#5C6468', PUCK_LIT = '#A9B4BA';
 
 export const ARENA_S = 6 * 3600;                 // the arena starts filling (as LövGlöd's countdown)
 export const WARMUP_S = 15 * 60;
@@ -131,17 +131,49 @@ function trophy(pen, x, y, k, a = 1) {
     pen.rrect(x - 24 * k, y + 24 * k, 48 * k, 11 * k, 3, g, a);
     pen.line([[x - 18 * k, y - 29 * k], [x - 15 * k, y - 11 * k]], 5 * k, SNOW, a * 0.7);
 }
-// One player skating: helmet, green jersey with gold stripes, stick.
-function skater(pen, x, y, k, stride) {
+// One player skating: helmet, green jersey with gold stripes, stick. dir −1 skates left.
+function skater(pen, x, y, k, stride, dir = 1, jersey = COLORS.label, trim = COLORS.accent) {
+    const d = k * dir;
     const b = Math.abs(Math.sin(stride)) * -4 * k, sw = Math.sin(stride) * 9 * k;
-    pen.line([[x - 2 * k, y + 20 * k + b], [x - 8 * k - sw, y + 40 * k]], 8 * k, COLORS.text);
-    pen.line([[x + 4 * k, y + 20 * k + b], [x + 8 * k + sw, y + 40 * k]], 8 * k, COLORS.text);
-    pen.rrect(x - 15 * k, y - 8 * k + b, 31 * k, 33 * k, 10 * k, COLORS.label);
-    pen.rrect(x - 15 * k, y + 9 * k + b, 31 * k, 6 * k, 0, COLORS.accent);
-    pen.line([[x + 9 * k, y + 3 * k + b], [x + 24 * k, y + 14 * k + b]], 8 * k, COLORS.label);
-    pen.line([[x + 20 * k, y + 2 * k + b], [x + 38 * k, y + 40 * k], [x + 48 * k, y + 40 * k]], 3.4 * k, COLORS.accent);
-    pen.circle(x + 5 * k, y - 18 * k + b, 11 * k, COLORS.text);
-    pen.rrect(x + 5 * k, y - 20 * k + b, 12 * k, 6 * k, 2, COLORS.mouthInside);
+    pen.line([[x - 2 * d, y + 20 * k + b], [x - 8 * d - sw, y + 40 * k]], 8 * k, COLORS.text);
+    pen.line([[x + 4 * d, y + 20 * k + b], [x + 8 * d + sw, y + 40 * k]], 8 * k, COLORS.text);
+    pen.rrect(x - 15 * k, y - 8 * k + b, 31 * k, 33 * k, 10 * k, jersey);
+    pen.rrect(x - 15 * k, y + 9 * k + b, 31 * k, 6 * k, 0, trim);
+    pen.line([[x + 9 * d, y + 3 * k + b], [x + 24 * d, y + 14 * k + b]], 8 * k, jersey);
+    pen.line([[x + 20 * d, y + 2 * k + b], [x + 38 * d, y + 40 * k], [x + 48 * d, y + 40 * k]], 3.4 * k, trim);
+    pen.circle(x + 5 * d, y - 18 * k + b, 11 * k, COLORS.text);
+    pen.rrect(x + 5 * k + (dir < 0 ? -22 * k : 0), y - 20 * k + b, 12 * k, 6 * k, 2, COLORS.mouthInside);
+}
+// A mitten, thumb on the inside: side −1 is the left one.
+function mitten(pen, x, y, k, side) {
+    pen.ellipse(x - side * 31 * k, y + 8 * k, 14 * k, 21 * k, COLORS.label);
+    pen.rrect(x - 32 * k, y - 48 * k, 64 * k, 84 * k, 30 * k, COLORS.label);
+    pen.rrect(x - 29 * k, y + 30 * k, 58 * k, 24 * k, 8 * k, COLORS.accent);
+}
+// One against one: the skater, the puck, the goalie and the net. The
+// shot goes 1.7 s in. Our player shoots to the right, theirs to the left.
+const kickX = s => lerp(-150, 2, easeIO(clamp(s / 1.6, 0, 1)));
+const kickPuck = (s, goal) => (s < 1.7 ? { x: kickX(s) + 46 + wob(s, 2.2) * 5, y: 376 }
+    : s < 2 ? { x: lerp(48, goal ? 124 : 92, (s - 1.7) / 0.3), y: lerp(376, goal ? 322 : 350, (s - 1.7) / 0.3) }
+    : goal ? { x: 124, y: Math.min(374, 322 + 150 * (s - 2) * (s - 2)) }
+    : { x: lerp(92, 20, easeO(clamp((s - 2) / 0.7, 0, 1))), y: lerp(350, 378, clamp((s - 2) / 0.4, 0, 1)) });
+function kick(pen, s, us, goal, a) {
+    const d = us ? 1 : -1, X = v => C + d * v, q = kickPuck(s, goal);
+    const ours = COLORS.label, gold = COLORS.accent;
+    pen.line([[60, 382], [352, 382]], 3, COLORS.dim, 0.5 * a);
+    for (let i = 0; i < 4; i++) pen.line([[X(106 + i * 11), 308], [X(106 + i * 11), 380]], 1.6, COLORS.dim, 0.7 * a);
+    for (let i = 0; i < 4; i++) pen.line([[X(104), 322 + i * 16], [X(144), 322 + i * 16]], 1.6, COLORS.dim, 0.7 * a);
+    if (goal && s > 2) pen.glow(X(124), 340, 0, 80, us ? gold : ICE, 0.7 * a * Math.abs(wob(s, 1.5)));
+    pen.line([[X(100), 380], [X(100), 306], [X(146), 306], [X(146), 380]], 5, COLORS.text, a);
+    // the goalie reaches: the right way on a save, down and too late on a goal
+    const r = clamp((s - 1.75) / 0.25, 0, 1), gx = X(88 + (goal ? -10 : 0) * r), gy = 346 + (goal ? 14 : -3) * r;
+    const gj = us ? ICE : ours, gt = us ? COLORS.text : gold;
+    pen.line([[gx, gy], [gx - d * 20, gy + (goal ? 14 : -14) * r]], 9, gj, a);
+    pen.rrect(gx - 14, gy - 12, 28, 30, 9, gj, a);
+    pen.rrect(gx - 16, gy + 14, 14, 376 - gy - 6, 4, gt, a); pen.rrect(gx + 2, gy + 14, 14, 376 - gy - 6, 4, gt, a);
+    pen.circle(gx, gy - 21, 11, COLORS.text, a);
+    skater(pen, X(kickX(s)), 340, 0.95, s < 1.6 ? s * 9 : 1, d, us ? ours : ICE, us ? gold : COLORS.text);
+    pen.ellipse(X(q.x), q.y, 9, 5, s > 1.7 && s < 2.1 ? COLORS.text : PUCK_LIT, a);
 }
 
 // ── acts ────────────────────────────────────────────────────────────────────
@@ -159,6 +191,21 @@ const leafAt = s => {
 const bigFlake = s => { const p = clamp((s - 0.6) / 3.2, 0, 1); return { x: C + Math.sin(p * 8) * 60 * (1 - p), y: lerp(-20, 300, p) }; };
 const mugY = s => (s < 1.2 ? lerp(470, 348, easeO(s / 1.2)) : s < 2.8 ? 348 : s < 3.5 ? lerp(348, 290, easeIO((s - 2.8) / 0.7))
     : s < 5.0 ? 290 : s < 5.7 ? lerp(290, 348, easeIO((s - 5.0) / 0.7)) : s < 7.3 ? 348 : lerp(348, 480, easeI(clamp((s - 7.3) / 1.1, 0, 1))));
+
+// How far the mittens part, 0 … 1
+const lookPeek = s => Math.max(bump((s - 1.9) / 1.1), ramp(s, 3.9, 4.2) * (1 - ramp(s, 5.0, 5.3)));
+// Watching a penalty: the eyes stay on the puck.
+function kickPose(s, us, goal) {
+    const d = us ? 1 : -1, q = kickPuck(s, goal), after = ramp(s, 2.05, 2.35);
+    const p = { lookX: clamp(d * q.x / 130, -1, 1), lookY: 0.55, eyeOpen: 1.15, eyeH: 1.1, mouthW: 0.6, mouthCurve: 0, mouthOpen: 0.15 + 0.35 * bump((s - 1.6) / 0.6), sweat: 1 - after, faceScale: 0.74, faceY: -22 };
+    if (us && goal) return { ...p, star: after, mouthOpen: lerp(p.mouthOpen, 1, after), mouthCurve: 0.95 * after, mouthW: lerp(0.6, 1.2, after), tongue: after, blush: after, faceY: -2 - 12 * Math.abs(wob(s, 1.7)) * after };
+    if (!us && !goal) return { ...p, eyeHappy: after, mouthCurve: 0.9 * after, mouthW: lerp(0.6, 1.1, after), blush: after };     // phew
+    const chin = us || !goal ? 0 : ramp(s, 3.9, 4.5);             // it isn't over: chin up
+    return { ...p, lookX: p.lookX * (1 - after), eyeOpen: lerp(1.15, lerp(0.65, 1, chin), after), browL: lerp(0, lerp(-0.3, 0.25, chin), after), browR: lerp(0, lerp(-0.3, 0.25, chin), after), mouthCurve: lerp(0, lerp(-0.5, 0.35, chin), after), mouthW: lerp(0.6, 0.85, after) };
+}
+export const NERVES = ['cantLook', 'nails', 'hope'];
+// Acts that play out a scene at the bottom, where the score usually is
+const STAGE = ['overtimeStart', 'shootoutStart', 'soShotUs', 'soShotThem', 'soGoalUs', 'soGoalThem'];
 
 export const LIFE_ACTS = {
     // ── moments between games ──
@@ -285,6 +332,35 @@ export const LIFE_ACTS = {
             return { eyeOpen: 1 - 0.7 * puff, eyeHappy: glad, mouthOpen: Math.max(0.4 * puff, 0.45 * glad), mouthCurve: lerp(0.2, 0.95, glad), mouthW: lerp(0.6, 1.15, glad), sweat: 1 - glad, blush: glad, faceScale: 0.92, faceY: 18 + 5 * puff - Math.abs(wob(s, 1.5)) * 8 * glad };
         },
     },
+    // ── overtime and shootout ──
+    overtimeStart: {                                // ÖVERTID! three of ours skate out, next goal wins
+        dur: 6, priority: 5, pose: (u, s) => {
+            const k = ramp(s, 0.7, 1.1);
+            return { eyeOpen: lerp(1.3, 0.95, k), eyeH: lerp(1.25, 1, k), squint: 0.3 * k, browL: 0.28 * k, browR: 0.28 * k, lookX: wob(s, 0.35) * 0.6 * k, lookY: 0.3 * k, mouthOpen: 0.35 * (1 - k), mouthCurve: lerp(0, 0.55, k), mouthW: lerp(0.55, 1, k), faceScale: 0.76, faceY: 2 - Math.abs(wob(s, 1.1)) * 6 * k };
+        },
+    },
+    shootoutStart: {                                // STRAFFAR! the lights go down
+        dur: 6, priority: 5, pose: (u, s) => {
+            const gulp = bump((s - 1.6) / 0.7);
+            return { eyeOpen: 1.15 - 0.2 * gulp, eyeH: 1.15, eyeW: 0.95, lookX: s < 2.6 ? 0 : wob(s - 2.6, 0.4) * 0.7, lookY: s < 2.6 ? 0 : 0.5, mouthOpen: 0.25 * gulp, mouthCurve: 0, mouthW: 0.55, mouthWavy: 0.5, faceScale: 0.76, faceY: 2 + 7 * gulp, sweat: 1 };
+        },
+    },
+    soShotUs: { dur: 3.8, priority: 5, pose: (u, s) => kickPose(s, true, false) },
+    soShotThem: { dur: 3.8, priority: 5, pose: (u, s) => kickPose(s, false, false) },
+    soGoalUs: { dur: 4.8, priority: 8, pose: (u, s) => kickPose(s + 1.7, true, true) },
+    soGoalThem: { dur: 3.8, priority: 8, pose: (u, s) => kickPose(s + 1.7, false, true) },
+    cantLook: {                                     // mittens over the eyes, and a peek
+        dur: 6.2, priority: 1, pose: (u, s) => {
+            const pk = lookPeek(s), k = hold(u, 0.1, 0.9);
+            return { eyeOpen: 1.1, eyeH: 1, lookX: 0.5 * pk * (s > 3.4 ? 1 : -1), lookY: 0.2, mouthOpen: 0.12 * k, mouthCurve: -0.1, mouthW: 0.7, mouthWavy: 0.9 * k, faceX: wob(s, 4) * 1.5 * k, sweat: 1 };
+        },
+    },
+    nails: {                                        // biting its mittens
+        dur: 5, priority: 1, pose: (u, s) => { const k = hold(u, 0.12, 0.88); return { eyeOpen: 1.15, lookX: wob(s, 0.7) * 0.9 * k, browL: -0.2 * k, browR: -0.2 * k, mouthOpen: 0.3 * k, mouthCurve: 0, mouthW: 0.8, mouthWavy: 0.5 * k, mouthX: wob(s, 5) * 2 * k }; },
+    },
+    hope: {                                         // eyes shut, mittens together: please
+        dur: 5.4, priority: 1, pose: (u, s) => { const k = hold(u, 0.12, 0.88); return { eyeOpen: 1 - k, mouthOpen: 0.14 * Math.abs(wob(s, 2)) * k, mouthCurve: 0.25, mouthW: 0.5, lookX: 0, faceY: -20 * k, sweat: 0, blush: 0.6 * k }; },
+    },
     welcome: {                                      // first time out of the box
         dur: 14, priority: 6, pose: (u, s) => {
             const k = hold(u, 0.05, 0.9);
@@ -377,6 +453,35 @@ const PROPS = {
         for (const side of [-1, 1]) heart(pen, C + side * w, 348, 12 + 2 * Math.abs(wob(s, 1.1)), COLORS.heart, k);
     },
 };
+Object.assign(PROPS, {
+    overtimeStart(f, pen, s, a) {
+        for (let i = 0; i < 3; i++) skater(pen, lerp(-170, 128, easeO(ramp(s, 0.5, 2))) + i * 78 + 420 * easeI(ramp(s, 2.6, 3.4)), 338, 0.95, s < 2 || s > 2.6 ? s * 9 + i * 1.3 : i);
+        pen.text(34, 'NÄSTA MÅL VINNER', C, 344, COLORS.text, ramp(s, 3.2, 3.6) * a);
+    },
+    shootoutStart(f, pen, s, a) {
+        const q = Math.min(s * 0.5, 0.55);
+        if (s > 1.2) kick(pen, s < 4.6 ? q * ramp(s, 1.2, 2.4) : q, true, false, a * ramp(s, 1.2, 1.8));
+    },
+    soShotUs(f, pen, s, a) { kick(pen, s, true, false, a); },
+    soShotThem(f, pen, s, a) { kick(pen, s, false, false, a); },
+    soGoalUs(f, pen, s, a) { kick(pen, s + 1.7, true, true, a); },
+    soGoalThem(f, pen, s, a) { kick(pen, s + 1.7, false, true, a); },
+    cantLook(f, pen, s) {
+        const y = 168 + 330 * (1 - easeO(ramp(s, 0, 0.6))) + 330 * easeI(ramp(s, 5.5, 6.2)), pk = lookPeek(s);
+        const second = s > 3.4;                     // first one eye, then both
+        mitten(pen, C - 84 - 12 * pk, y + 66 * pk, 1.45, -1);
+        mitten(pen, C + 84 + 12 * pk * (second ? 1 : 0), y + 66 * pk * (second ? 1 : 0), 1.45, 1);
+    },
+    nails(f, pen, s) {
+        const y = 296 + 190 * (1 - easeO(ramp(s, 0, 0.5))) + 190 * easeI(ramp(s, 4.4, 5));
+        mitten(pen, C - 36, y + wob(s, 5) * 3, 0.72, -1); mitten(pen, C + 36, y + wob(s, 5, 1.6) * 3, 0.72, 1);
+    },
+    hope(f, pen, s, a) {
+        const y = 294 + 190 * (1 - easeO(ramp(s, 0, 0.6))) + 190 * easeI(ramp(s, 4.7, 5.4));
+        for (const sd of [-1, 1]) for (let i = 0; i < 2; i++) { const k = frac(s * 0.34 + i / 2 + (sd > 0 ? 0.25 : 0)); heart(pen, C + sd * (70 + 40 * k), 300 - 170 * k, 9, COLORS.accent, a * bump(k)); }
+        mitten(pen, C - 15, y, 0.78, 1); mitten(pen, C + 15, y, 0.78, -1);
+    },
+});
 // Behind the face
 const BACK_PROPS = {
     morning(f, pen, s, a) {
@@ -407,6 +512,24 @@ export const lifeMethods = {
         this.prevLeft = null;
         this.prevMood = null;
         this.fireworks = 0;
+        this.extra = null;               // 'overtime' | 'shootout' once the game has got there
+        this.nextNerve = 0;
+        this.endT0 = 0;
+        this.kicks = [];                 // penalties seen in the shootout: { us, goal, t }
+    },
+    _stage() { return this.acts.some(a => STAGE.includes(a.name)); },
+    // A penalty in the shootout. The feed may send the shot, the goal or both,
+    // in either order; twenty seconds is less than one side's next try.
+    _kick(us, goal) {
+        const l = this.kicks[this.kicks.length - 1];
+        if (l && l.us === us && this.t - l.t < 20) {
+            if (!goal && l.goal) return;
+            l.goal = l.goal || goal;
+        } else this.kicks.push({ us, goal, t: this.t });
+        if (this.kicks.length > 24) this.kicks.shift();
+        this._startAct(goal ? (us ? 'soGoalUs' : 'soGoalThem') : us ? 'soShotUs' : 'soShotThem');
+        this.banner = null;
+        if (goal && us) { this._say('JAAA!', 4.4); this._burst(60, 0.5); }
     },
     month() { return this.world.now.getMonth() + 1; },
     _secondsOfDay() { const n = this.world.now; return n.getHours() * 3600 + n.getMinutes() * 60 + n.getSeconds(); },
@@ -482,7 +605,25 @@ export const lifeMethods = {
                 this._startAct('morning'); this._say('GOD MORGON!', 6.6);
             }
             if (mood === 'intermission') this.pauseT0 = this.t;
+            if (mood === 'victory' || mood === 'defeat') this.endT0 = this.t;
+            if ((mood === 'overtime' || mood === 'shootout') && this.extra !== mood) {
+                this.extra = mood; this.kicks = []; this.pressure = 0;
+                this.nextNerve = this.t + 14;
+                if (mood === 'shootout') this.event('shootoutStart');
+                else if (w.live.clock < 60) this.event('overtimeStart');
+            }
             this.prevMood = mood;
+        }
+
+        if (!w.live) this.extra = null;
+        // nerves: it can't sit still when the next goal decides
+        if (mood === 'overtime' || mood === 'shootout') {
+            if (busy) this.nextNerve = Math.max(this.nextNerve, this.t + 4);
+            else if (this.t > this.nextNerve) {
+                const r = NERVES.filter(k => k !== this.lastNerve);
+                this._startAct(this.lastNerve = r[Math.floor(Math.random() * r.length)]);
+                this.nextNerve = this.t + 11 + Math.random() * 12;
+            }
         }
 
         // marks on the way to puck drop
@@ -518,6 +659,8 @@ export const lifeMethods = {
     },
     _tension() {
         const L = this.world.live;
+        if (this.mood === 'overtime' && L) return 0.3 + 0.6 * clamp(L.clock / 300, 0, 1);
+        if (this.mood === 'shootout') return 0.75;
         return this.mood === 'tense' && L ? Math.pow(clamp((L.clock - 720) / 480, 0, 1), 1.6) : 0;
     },
     _firework() {
@@ -556,7 +699,7 @@ export const lifeMethods = {
         const warm = ['smile', 'wink', 'love', 'hug', 'hello', 'tickle', 'fika'].includes(name) ? hold((t - act.t0) / act.dur, 0.2, 0.75) * 0.28 : 0;
         const hol = this.holiday();
 
-        if (this.goalFlash) { ring(wob(t, 0.9) > 0 ? COLORS.label : COLORS.accent, 0.25 + 0.5 * Math.abs(wob(t, 0.9))); return; }
+        if (this.goalFlash) { ring(wob(t, 0.9) > 0 ? COLORS.label : COLORS.accent, 0.25 + 0.5 * Math.abs(wob(t, 0.9))); if (this.extra) this._party(pen); return; }
         if (hol && mood !== 'sleep' && mood !== 'matchday' && mood !== 'warmup' && mood !== 'walkon') {
             this._drawHolidayRim(pen, hol, breath);
             return;
@@ -566,7 +709,10 @@ export const lifeMethods = {
             case 'drowsy': ring(COLORS.accent, 0.08 + 0.14 * breath + warm); break;
             case 'gloomy': ring(COLORS.label, 0.08 + 0.14 * breath + warm); break;
             case 'proud': ring(COLORS.label, 0.18 + 0.27 * breath + warm); this._comets(pen, 0.9); break;
-            case 'victory': ring(COLORS.label, 0.35 + 0.3 * breath); this._comets(pen, 1); break;
+            case 'victory': ring(COLORS.label, 0.35 + 0.3 * breath); if (this.extra) this._party(pen); else this._comets(pen, 1); break;
+            case 'defeat':                                    // so close: the lights go out, one by one
+                if (this.extra) { const n = (t - this.endT0) * 7; this._seats(pen, i => [ICE, i * 37 % 60 < n ? 0.07 : 0.7]); }
+                break;
             case 'sleep': this._drawNight(pen); break;
             case 'matchday': case 'warmup': {
                 const left = this.secondsLeft();
@@ -614,7 +760,20 @@ export const lifeMethods = {
                 this._seats(pen, (i, d) => [COLORS.accent, d < 1 - k ? 0.75 + 0.2 * wob(t, 0.2, i) : 0.1]);
                 break;
             }
-            case 'overtime': case 'shootout': {               // tug of war, home on the left as on TV
+            case 'shootout': {                                // a dark arena, and two spotlights looking for the next one
+                const ph = frac(this.beat), b = Math.max(bump(ph / 0.2), 0.6 * bump((ph - 0.24) / 0.2));
+                const s1 = wob(t, 0.09) * 2.6, s2 = wob(t, 0.07, 2) * 2.6;
+                pen.glow(C, 400, 0, 170, COLORS.text, 0.2);           // the ice
+                ring(COLORS.accent, 0.3 * b);
+                this._seats(pen, i => {
+                    const an = (i > 30 ? i - 60 : i) / 60 * TAU, k = Math.max(0, 1 - Math.min(Math.abs(an - s1), Math.abs(an - s2)) / 0.34);
+                    return [k > 0 ? COLORS.text : COLORS.dim, 0.25 + 0.75 * k, 3.4 + 1.8 * k];
+                });
+                break;
+            }
+            case 'overtime': {                                // tug of war, home on the left as on TV, to a heartbeat
+                const ph = frac(this.beat), h = Math.max(bump(ph / 0.2), 0.6 * bump((ph - 0.24) / 0.2));
+                ring(COLORS.accent, 0.08 + (0.2 + 0.35 * this._tension()) * h);
                 const b = clamp((L.home ? 1 : -1) * this.pressure * 0.45 + 0.13 * wob(t, 0.23) + 0.07 * wob(t, 0.61, 1), -0.8, 0.8);
                 this._seats(pen, i => {
                     const x = Math.cos(-Math.PI / 2 + i / 60 * TAU), ours = (x < b) === !!L.home, edge = Math.abs(x - b) < 0.12;
@@ -627,6 +786,10 @@ export const lifeMethods = {
         // a shot lights the end it was aimed at
         if (name === 'shotUs') pen.glow(412, 200, 0, 130, COLORS.label, 0.7 * bump((t - act.t0) / 1.2));
         if (name === 'shotThem') pen.glow(0, 200, 0, 130, ICE, 0.6 * bump((t - act.t0) / 1.2));
+    },
+    _party(pen) {                                   // won it in extra time: gold and green race round the rim
+        const t = this.t;
+        this._seats(pen, i => { const k = frac(i / 20 - t * 0.7); return [(Math.floor(i / 20 - t * 0.7) & 1) ? COLORS.label : COLORS.accent, 0.25 + 0.75 * k, 3.2 + 2.4 * k]; });
     },
     _drawNight(pen) {
         // northern lights from September to March, otherwise a summer-night sky
@@ -717,6 +880,16 @@ export const lifeMethods = {
                 pen.text(56, `${w.now.getFullYear()}`, C, 354, COLORS.text);
             }
         }
+        if (mood === 'shootout' && this.kicks.length && !this._stage()) {       // how the penalties went, home on the left
+            const n = [0, 0];
+            for (const q of this.kicks) n[q.us ? 0 : 1]++;
+            const seen = [0, 0];
+            for (const q of this.kicks) {
+                const j = q.us ? 0 : 1, sd = q.us === !!w.live.home ? -1 : 1, x = C + sd * (30 + 22 * (n[j] - 1 - seen[j]++));
+                if (Math.abs(x - C) > 125) continue;
+                if (q.goal) pen.circle(x, 322, 8, q.us ? COLORS.accent : ICE); else pen.arc(x, 322, 6.5, 0, TAU, 2.6, COLORS.dim);
+            }
+        }
         if (this.banner && !this.goalFlash) {
             const s = t - this.banner.t0, a = easeO(ramp(s, 0, 0.35)) * (1 - easeI(ramp(s, this.banner.dur - 0.5, this.banner.dur)));
             const px = [64, 56, 40, 34].find(p => pen.width(p, this.banner.text) < 262) || 30;
@@ -735,7 +908,9 @@ export const lifeMethods = {
         const left = this.secondsLeft(), mood = this.mood;
         const shrink = (k, dy) => { p.faceScale *= k; p.faceY += dy; };
         const big = this.acts.some(a => a.def.priority > 0);
-        if (mood === 'walkon') { if (left <= 10 && left > 0) shrink(0.72, 16); else shrink(0.78, 2); }
+        if (mood === 'shootout' && !big) shrink(0.9, -14);
+        else if ((mood === 'victory' || mood === 'defeat') && this.extra && this.banner && !this.goalFlash) shrink(0.82, 22);
+        else if (mood === 'walkon') { if (left <= 10 && left > 0) shrink(0.72, 16); else shrink(0.78, 2); }
         else if ((mood === 'matchday' || mood === 'warmup') && left <= ARENA_S && !big) shrink(0.94, -14);
         else if (this.holiday() === 'newyear' && !big) {
             const s = this._newYearS();

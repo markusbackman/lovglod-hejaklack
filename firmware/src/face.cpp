@@ -90,6 +90,7 @@ static const char *const EV_KEYS[] = {
     "finalWin", "finalLoss", "tap", "longPress", "lift", "putDown", "shake", "motion", "yawn",
     "smile", "wink", "puck", "leaf", "snow", "hum", "fika", "dream", "peek", "scarf", "cup", "retell", "love",
     "morning", "hello", "walkonIn", "rankUp", "rankDown", "penaltyKilled", "welcome",
+    "overtimeStart", "shootoutStart", "cantLook", "nails", "hope",
 };
 const char *evKey(Ev e) { return EV_KEYS[(int)e]; }
 bool evFromKey(const char *key, Ev &out) {
@@ -224,6 +225,8 @@ const ActDef ACT_DEFS[A_COUNT] = {
     {"fika", 8.6f, 1}, {"dream", 7.2f, 1}, {"peek", 4.8f, 1}, {"scarf", 7, 1}, {"cup", 8, 1}, {"retell", 6.4f, 1}, {"love", 6, 1},
     {"morning", 7, 3}, {"hello", 3.4f, 3}, {"hop", 3.6f, 3}, {"walkonIn", 6, 4}, {"rankUp", 5, 4}, {"rankDown", 4, 4},
     {"penaltyKilled", 3.4f, 5}, {"welcome", 14, 6},
+    {"overtimeStart", 6, 5}, {"shootoutStart", 6, 5}, {"soShotUs", 3.8f, 5}, {"soShotThem", 3.8f, 5}, {"soGoalUs", 4.8f, 8}, {"soGoalThem", 3.8f, 8},
+    {"cantLook", 6.2f, 1}, {"nails", 5, 1}, {"hope", 5.4f, 1},
 };
 
 static Pose actPose(uint8_t id, float u, float s, float ax, float ay) {
@@ -411,6 +414,7 @@ void Face::event(Ev e, float arg) {
     if (e == Ev::Tap || e == Ev::LongPress || e == Ev::Lift || e == Ev::Motion) mLastTouch = mT;
     switch (e) {
         case Ev::GoalUs: {
+            if (inShootout()) { kicked(true, true); break; }
             const float weight = clampf(isnan(arg) ? 0.5f : arg, 0, 1);
             const float dur = mix(7, 22, weight);
             startAct(A_GOAL_US, weight, 0, dur);
@@ -418,15 +422,21 @@ void Face::event(Ev e, float arg) {
             mGoalFlash = true; mGoalT0 = mT + 0.7f; mGoalDur = dur - 0.7f; mGoalWeight = weight;
             break;
         }
-        case Ev::GoalThem:    startAct(A_GOAL_THEM); break;
+        case Ev::GoalThem:    if (inShootout()) kicked(false, true); else startAct(A_GOAL_THEM); break;
         case Ev::PenaltyUs:   startAct(A_PENALTY_US); break;
         case Ev::PenaltyThem: startAct(A_PENALTY_THEM); break;
-        case Ev::ShotUs:      mPressure = clampf(mPressure + 0.35f, -1, 1); startAct(A_SHOT_US); break;
-        case Ev::ShotThem:    mPressure = clampf(mPressure - 0.35f, -1, 1); startAct(A_SHOT_THEM); break;
-        case Ev::Faceoff:     startAct(A_FACEOFF); say("NEDSLÄPP!", 2.2f); break;
+        case Ev::ShotUs:      if (inShootout()) { kicked(true, false); break; }
+                              mPressure = clampf(mPressure + 0.35f, -1, 1); startAct(A_SHOT_US); break;
+        case Ev::ShotThem:    if (inShootout()) { kicked(false, false); break; }
+                              mPressure = clampf(mPressure - 0.35f, -1, 1); startAct(A_SHOT_THEM); break;
+        case Ev::Faceoff:
+            if (w.live.valid && w.live.state == LiveState::Overtime) break;      // ÖVERTID! says it
+            startAct(A_FACEOFF); say("NEDSLÄPP!", 2.2f); break;
         case Ev::PeriodEnd:   startAct(A_PERIOD_END); break;
-        case Ev::FinalWin:    startAct(A_FINAL_WIN); spawn(180, 1, 1); break;
-        case Ev::FinalLoss:   startAct(A_FINAL_LOSS); break;
+        case Ev::FinalWin:    startAct(A_FINAL_WIN); spawn(180, 1, 1);
+                              if (extra()) say(mExtra == Mood::Shootout ? "VINST PÅ STRAFFAR!" : "VINST I ÖVERTID!", 9);
+                              break;
+        case Ev::FinalLoss:   startAct(A_FINAL_LOSS); if (extra()) say("SÅ NÄRA!", 6); break;
         case Ev::Tap:
             if (mCard != Card::None) nextCard();
             else { startAct(A_TICKLE); nextCard(0.9f); }
@@ -461,6 +471,11 @@ void Face::event(Ev e, float arg) {
         }
         case Ev::PenaltyKilled: startAct(A_PENALTY_KILLED); say("BRA KÄMPAT!", 3.2f); break;
         case Ev::Welcome:  startAct(A_WELCOME); say("HEJ!", 13.6f); spawn(140, 0.8f, 1); break;
+        case Ev::OvertimeStart: startAct(A_OVERTIME_START); say("ÖVERTID!", 5.6f); break;
+        case Ev::ShootoutStart: startAct(A_SHOOTOUT_START); say("STRAFFAR!", 5.6f); break;
+        case Ev::CantLook: startAct(A_CANT_LOOK); break;
+        case Ev::Nails:    startAct(A_NAILS); break;
+        case Ev::Hope:     startAct(A_HOPE); break;
         default:                                           // a moment, asked for
             if (e >= Ev::Smile && e <= Ev::Love) startAct(FIRST_MOMENT + ((int)e - (int)Ev::Smile));
             break;
@@ -583,7 +598,7 @@ void Face::update(float dt) {
     updateLife(dt);
 
     const bool asleep = mood == Mood::Sleep;
-    if (!asleep && mT > mNextBlink) {
+    if (!asleep && mT > mNextBlink && !acting(A_HOPE)) {     // those eyes stay shut
         startAct(frand() < 0.15f ? A_DOUBLE_BLINK : A_BLINK);
         mNextBlink = mT + 2.2f + frand() * 4;
     }
@@ -668,7 +683,7 @@ void Face::render(Raster &r) {
     drawParticles(r);
     drawLifeTop(r);
     if (mGoalFlash) drawGoalText(r);
-    else if (strip) drawScoreStrip(r, w.live);
+    else if (strip && !staged()) drawScoreStrip(r, w.live);
     if (w.net == Net::Updating)   drawProgressRing(r, w.updateProgress);
     if (w.net == Net::Portal)     drawSystemText(r, "SETUP", "anslut till Hejaklack-Setup");
     if (w.net == Net::PortalRetry) drawSystemText(r, "WIFI SVARAR INTE", "anslut till Hejaklack-Setup");
@@ -952,6 +967,7 @@ void Face::drawGoalText(Raster &r) {
     char text[24] = "M";
     for (int i = 0; i < n; i++) strcat(text, "Å");
     strcat(text, "L!");
+    if (extra() && fmodf(s, 5) > 3) strcpy(text, "VI VANN!");     // sudden death: that was the game
     // The JS also swings the banner (rotate ±0.08 rad, stretch 8 %); a glyph
     // blitter can't, so it bobs instead.
     r.text(F_A64, text, SIZE / 2, 76 - (1 - inK) * 60 + wob(s, 1.3f) * 4, Align::Center, colors.accent, a);

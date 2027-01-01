@@ -40,7 +40,10 @@ which only exists in ESP-IDF 5.
 | Live, level / leading / trailing | eyes follow the puck; smug; worried |
 | Late in the 3rd, one goal in it | sweating, wavy mouth, a heartbeat that speeds up |
 | Power play / box play | determined / nervous |
-| Intermission, overtime, shootout | resting; frantic; squinting |
+| Intermission | resting, the light runs out like an hourglass |
+| Overtime | "ÖVERTID!", three of ours skate out, "NÄSTA MÅL VINNER"; a tug of war on the rim to a faster and faster heartbeat; every 10–25 s it covers its eyes, bites its mittens or hopes |
+| Shootout | "STRAFFAR!", dark arena with spotlights; each shot or goal the feed reports plays as skater against goalie, and the penalties so far are dots over the score |
+| Won / lost in extra time | "VI VANN!" and lights racing round the rim / "SÅ NÄRA!" and the lights go out one by one |
 | Goal Björklöven | "MÅÅÅL!", star eyes, confetti, 7–22 s depending on how much it mattered |
 | Goal against | shock, then a sigh |
 | Shot Björklöven | hopeful: up on its toes, eyes on their net, 2.6 s |

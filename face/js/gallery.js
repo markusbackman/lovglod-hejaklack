@@ -17,6 +17,8 @@ const BASE = {
 };
 const live = (over) => ({ opp: 'LHF', home: true, us: 1, them: 1, period: 2, clock: 600, state: 'ongoing', pp: null, ...over });
 
+const OT = o => live({ state: 'overtime', period: 4, clock: 100, ...o }), SO = o => live({ state: 'shootout', period: 5, clock: 0, ...o });
+
 // [section, caption, note, world patch, setup(face), seconds to advance]
 const SCENES = [
     ['Mellan matcherna'],
@@ -80,8 +82,27 @@ const SCENES = [
     ['Paus', '', { live: live({ state: 'intermission' }) }, null, 1],
     ['Slutspurt, leder', 'guldregn', { live: live({ us: 2, period: 3, clock: 1150 }) }, null, 2],
     ['Slutspurt, under', 'anfallsvågor', { live: live({ them: 2, period: 3, clock: 1150 }) }, null, 2],
-    ['Övertid', 'dragkamp', { live: live({ state: 'overtime', period: 4, clock: 100 }) }, null, 1],
-    ['Straffar', '', { live: live({ state: 'shootout', period: 5 }) }, null, 1],
+
+    ['Övertid och straffar'],
+    ['ÖVERTID!', 'tre av våra ut på isen', { live: OT({ clock: 0 }) }, null, 2.2],
+    ['ÖVERTID!', 'nästa mål vinner', { live: OT({ clock: 0 }) }, null, 4.4],
+    ['Övertid', 'dragkamp till hjärtslag', { live: OT() }, null, 1],
+    ['Övertid, vi trycker på', 'skotten flyttar ljuset', { live: OT({ clock: 240 }) }, f => { f.update(0.01); f.pressure = 1; }, 1],
+    ['Nerver', 'vågar inte titta', { live: OT() }, f => f.event('cantLook'), 1.4],
+    ['Nerver', 'kikar', { live: OT() }, f => f.event('cantLook'), 2.45],
+    ['Nerver', 'biter på vantarna', { live: OT() }, f => f.event('nails'), 2],
+    ['Nerver', 'snälla …', { live: OT() }, f => f.event('hope'), 2],
+    ['Övertidsmål', '', { live: OT({ us: 2 }) }, f => { f.update(0.01); f.event('goalUs', { weight: 1 }); }, 4.3],
+    ['Vinst i övertid', 'ljusen jagar runt', { live: OT({ us: 2 }) }, f => { f.update(0.01); f.world.live.state = 'decided'; f.update(0.01); f.event('finalWin'); }, 5],
+    ['Förlust i övertid', 'ljusen släcks ett efter ett', { live: OT({ them: 2 }) }, f => { f.update(0.01); f.world.live.state = 'decided'; f.update(0.01); f.event('finalLoss'); }, 4],
+    ['STRAFFAR!', 'ljuset släcks', { live: SO() }, null, 4],
+    ['Straffar', 'strålkastare, straffarna hittills', { live: SO() }, f => { f.update(0.01); f.acts = []; f.banner = null; f.kicks = [[1, 1], [0, 0], [1, 0], [0, 1], [1, 1]].map(([u, g]) => ({ us: !!u, goal: !!g, t: -99 })); }, 1],
+    ['Vår straff', 'på väg', { live: SO() }, f => { f.update(0.01); f.banner = null; f.event('shotUs'); }, 1.3],
+    ['Vår straff', 'räddad', { live: SO() }, f => { f.update(0.01); f.banner = null; f.event('shotUs'); }, 2.9],
+    ['Vår straff', 'mål', { live: SO() }, f => { f.update(0.01); f.event('goalUs'); }, 1.6],
+    ['Deras straff', 'räddad', { live: SO() }, f => { f.update(0.01); f.banner = null; f.event('shotThem'); }, 2.9],
+    ['Deras straff', 'mål, men det är inte över', { live: SO() }, f => { f.update(0.01); f.banner = null; f.event('goalThem'); }, 1.2],
+    ['Vinst på straffar', '', { live: SO({ us: 2 }) }, f => { f.update(0.01); f.acts = []; f.world.live.state = 'decided'; f.update(0.01); f.event('finalWin'); }, 5],
 
     ['Händelser'],
     ['Skott Löven', 'förväntansfull', { live: live() }, f => f.event('shotUs'), 0.9],

@@ -48,6 +48,8 @@ Hejaklack loves Björklöven, and `life.js` is where that shows when no game is 
 - **The longing.** From six hours before puck drop 60 seats around the rim fill up. It
   cheers at 3 h, 1 h, 30, 15 and 5 minutes, does the wave during warm-up, shouts "HÄR
   KOMMER LÖVEN!" when the team comes out, and counts down the last ten seconds.
+- **Extra time.** Overtime and the shootout have their own openings, rim lights and nerves
+  (`cantLook`, `nails`, `hope`), and every penalty is played out by a skater and a goalie.
 - **Nights and days off.** Northern lights and dreams while asleep, "GOD MORGON!", a Lucia
   crown, a Christmas hat, and a countdown with fireworks at New Year.
 

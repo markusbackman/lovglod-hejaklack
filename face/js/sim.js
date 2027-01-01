@@ -142,19 +142,19 @@ function matchEvent(name) {
         case 'goalUs': {
             L.us++; $('scoreUs').value = L.us;
             face.event('goalUs', { weight: goalWeightAuto() });
-            if (L.state === 'overtime' || L.state === 'shootout') L.state = 'decided';
+            if (L.state === 'overtime') L.state = 'decided';      // in a shootout it takes the final whistle
             break;
         }
         case 'goalThem':
             L.them++; $('scoreThem').value = L.them; face.event('goalThem');
-            if (L.state === 'overtime' || L.state === 'shootout') L.state = 'decided';
+            if (L.state === 'overtime') L.state = 'decided';      // in a shootout it takes the final whistle
             break;
         case 'penaltyUs':   L.pp = 'them'; L.ppEndsAt = L.clock + 120; face.event('penaltyUs'); break;
         case 'penaltyThem': L.pp = 'us';   L.ppEndsAt = L.clock + 120; face.event('penaltyThem'); break;
         case 'ppEnd':       if (L.pp === 'them') face.event('penaltyKilled'); L.pp = null; break;
         case 'periodEnd':   L.state = 'intermission'; L.pp = null; face.event('periodEnd'); break;
         case 'nextPeriod':  L.state = L.period >= 3 ? 'overtime' : 'ongoing'; L.period = Math.min(5, L.period + 1); L.clock = 0; $('period').value = L.period; face.event('faceoff'); break;
-        case 'overtime':    L.state = 'overtime'; L.period = 4; L.clock = 0; L.pp = null; $('period').value = 4; face.event('faceoff'); break;
+        case 'overtime':    L.state = 'overtime'; L.period = 4; L.clock = 0; L.pp = null; $('period').value = 4; break;
         case 'shootout':    L.state = 'shootout'; L.period = 5; L.clock = 0; L.pp = null; $('period').value = 5; break;
         case 'finalSignal':
             L.state = 'decided'; L.pp = null;
@@ -329,6 +329,8 @@ const EVENT_LABELS = {
     peek: 'kikar fram', scarf: 'halsduken', cup: 'SM-guldet', retell: 'berättar om vinsten',
     love: 'älskar Löven', morning: 'god morgon', hello: 'hej!', walkonIn: 'här kommer Löven',
     penaltyKilled: 'utvisning avtjänad', rankUp: 'klättrar i tabellen', rankDown: 'tappar i tabellen', welcome: 'första starten',
+    overtimeStart: 'övertid', shootoutStart: 'straffar', cantLook: 'vågar inte titta', nails: 'biter på vantarna', hope: 'snälla …',
+    soShotUs: 'vår straff', soShotThem: 'deras straff', soGoalUs: 'straffmål Löven', soGoalThem: 'straffmål motståndare',
 };
 const CARD_LABELS = { live: 'Ställning', last: 'Senast', next: 'Nästa match', table: 'Tabellen' };
 face.onChange((kind, d) => {
