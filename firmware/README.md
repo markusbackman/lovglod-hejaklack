@@ -54,8 +54,9 @@ which only exists in ESP-IDF 5.
 | Tilt | eyes slide with gravity |
 | No WiFi / no SHL / updating | setup text / "INGEN DATA" / progress ring |
 
-A TV delay (admin page) holds goals, score and period changes back so the face never
-spoils a goal before the broadcast shows it.
+A TV delay (admin page, 35 s by default) holds goals, score and period changes back so the
+face never spoils a goal before the broadcast shows it. Goals, shots and penalties count from
+when they happened in the arena, so SHL's own lag comes off the delay.
 
 ## Admin page
 
@@ -87,10 +88,10 @@ src/screen.cpp      30 fps: bands rasterized on both cores, pushed in order by a
                     DMA runs; skips unchanged bands, night dimming
 src/display.cpp     esp_lcd panel setup and backlight; panel_spd2010.c / panel_gc9a01.c vendored (Apache-2.0)
 src/input.cpp       SPD2010 touch → tap/long press; QMI8658 → lift, put down, shake, knock, tilt
-src/shl.cpp         SHL API + SSE client from LövGlöd, plus league table and per-event queue
 src/portal.cpp      captive portal, admin page, JSON API
-src/updater.cpp     signed self-update (from LövGlöd), per-board release assets
 src/settings.cpp    NVS
+lovglod-core        shared with LövGlöd (github.com/markusbackman/lovglod-core): SHL API + live stream,
+                    signed self-update, network check, admin page protection. Pinned in platformio.ini
 web/                admin page (gzipped into include/web_assets.h at build)
 include/fonts_*.h   Antonio + Barlow as 4-bit glyph tables (tools/make_fonts.py)
 ```
@@ -117,7 +118,8 @@ Same scheme as LövGlöd. One-off: `tools/generate-ota-key.sh` writes
 `v1.2.3-rc1` for beta. The workflow builds both boards, signs each binary, checks the
 signature against the key inside the binary, and publishes `firmware-<board>.bin/.json`
 plus a full flash image per board. Devices pick their own asset, verify sha256 and the RSA
-signature before switching partitions, and roll back if the new image doesn't get WiFi up
+signature before switching partitions, only accept a version newer than their own (the version
+is signed too, `manifest_sig`), and roll back if the new image doesn't get WiFi up
 within 10 minutes. No updates are installed automatically during a match.
 
 `OTA_DEFAULT_SOURCE` in `include/config.h` must name the GitHub repo the releases come from.

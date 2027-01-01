@@ -31,7 +31,7 @@ STATE = {
                    "accent": "#FFD000", "label": "#2E9E6B", "text": "#FFFFFF", "dim": "#7A7A7A",
                    "confetti1": "#2E9E6B", "confetti2": "#FFD000", "confetti3": "#FFFFFF"},
         "brightness": 70, "nightBrightness": 15, "sleepFrom": 23, "sleepTo": 7, "rotated": True,
-        "scoreStrip": True, "goalDelayS": 0, "otaSource": "markusbackman/hejaklack", "otaBeta": False,
+        "scoreStrip": True, "goalDelayS": 35, "otaSource": "markusbackman/bjorkloven-hejaklack", "otaBeta": False,
         "debugPush": False, "name": "",
     },
     "eventSeq": 0, "lastEvent": "", "push": None,

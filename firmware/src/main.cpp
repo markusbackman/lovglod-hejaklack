@@ -32,7 +32,8 @@
 #include "shl.h"
 #include "updater.h"
 #include "netcheck.h"
-#include "trace.h"
+#include "lovglod_core.h"
+#include "ota_pubkey.h"
 
 // Defer the OTA "valid" mark: the Arduino core would otherwise confirm the
 // image in initArduino(), before setup() — then rollback only catches images
@@ -60,15 +61,16 @@ static uint32_t   gNextLivePoll = 0, gNextResultPoll = 0;
 static uint32_t   gConnectStarted = 0, gPortalSince = 0, gNextTimeRetry = 0;
 static bool       gOtaOnTrial = false, gWifiEverUp = false;
 static bool       gUpdating = false;
+static bool       gNetCheckOnFail = false;     // diagnose the network if the first fetch fails
 
 static uint32_t   gPushUntil = 0;        // test mode lease
 static PushState  gPushed;
 
 // ── TV delay ────────────────────────────────────────────────────────────────
 // Every change in the live match is recorded as a snapshot with the time it
-// arrived. The face is shown the newest snapshot that is at least goalDelayS
-// old, and goals / period changes are found by comparing consecutive shown
-// snapshots. With no delay that's simply "now".
+// arrived, or for a goal the time it was scored. The face is shown the newest
+// snapshot that is at least goalDelayS old, and goals / period changes are
+// found by comparing consecutive shown snapshots. With no delay that's simply "now".
 struct Snap {
     uint32_t  ms;
     int       us, them;
@@ -98,9 +100,9 @@ static void resetLive() {
     gDecidedAt = 0;
 }
 
-static void queueEvent(Ev e, uint32_t rxMs) {
+static void queueEvent(Ev e, const LiveEvent &ev) {
     if (gDelayedCount >= DELAYED_MAX) return;
-    gDelayed[gDelayedCount++] = {rxMs + (uint32_t)settings.goalDelayS * 1000, e};
+    gDelayed[gDelayedCount++] = {ev.rxMs + Shl::tvWaitMs(ev.utc, settings.goalDelayS), e};
 }
 
 static void recordSnap(const Snap &s) {
@@ -334,8 +336,8 @@ static void serviceLive() {
     // Shots and penalties: straight to the face, after the TV delay.
     LiveEvent ev;
     while (Shl::popEvent(ev)) {
-        if (ev.type == LiveEventType::Shot)    queueEvent(ev.us ? Ev::ShotUs : Ev::ShotThem, ev.rxMs);
-        if (ev.type == LiveEventType::Penalty) queueEvent(ev.us ? Ev::PenaltyUs : Ev::PenaltyThem, ev.rxMs);
+        if (ev.type == LiveEventType::Shot)    queueEvent(ev.us ? Ev::ShotUs : Ev::ShotThem, ev);
+        if (ev.type == LiveEventType::Penalty) queueEvent(ev.us ? Ev::PenaltyUs : Ev::PenaltyThem, ev);
     }
 
     const LiveInfo &li = Shl::liveInfo();
@@ -343,7 +345,16 @@ static void serviceLive() {
     const bool started = li.state != GameState::Unknown || (gScore.valid && now > gNext.startUtc + 60);
     if (started || gScore.valid) {
         Snap s = {};
+        // A goal counts from when it was scored: SHL's own lag comes off the TV
+        // delay. Everything else has no timestamp and counts from arrival.
         s.ms = millis();
+        long lag = 0;
+        static int lagHome = -1, lagAway = -1;       // the score already timed
+        if (gScore.valid && (gScore.home != lagHome || gScore.away != lagAway)) {
+            lagHome = gScore.home; lagAway = gScore.away;
+            if (Shl::lagSeconds(Shl::goalUtc(gScore.home, gScore.away), lag) && lag > 0)
+                s.ms -= (uint32_t)lag * 1000;
+        }
         s.us = gScore.valid ? (gNext.homeIsUs ? gScore.home : gScore.away) : 0;
         s.them = gScore.valid ? (gNext.homeIsUs ? gScore.away : gScore.home) : 0;
         s.state = toLiveState(li.state);
@@ -511,7 +522,7 @@ static void goOnline() {
     Serial.printf("[wifi] ansluten, IP %s\n", WiFi.localIP().toString().c_str());
     gWifiEverUp = true;
     syncTime();
-    NetCheck::run();
+    gNetCheckOnFail = true;
     if (MDNS.begin(DEVICE_HOSTNAME)) MDNS.addService("http", "tcp", 80);
     Portal::startStationServer();
     gState = AppState::Online;
@@ -595,6 +606,30 @@ static void serviceOta() {
     if (manual || !gInLiveWindow) Updater::checkAndApply(settings.otaSource);
 }
 
+// ── shared code (lovglod-core) ──────────────────────────────────────────────
+class SettingsOtaStore : public LovGlodCore::OtaStore {
+public:
+    bool    beta() const override                       { return settings.otaBeta; }
+    bool    blocked(const String &version) const override { return settings.otaBlocked(version); }
+    uint8_t failures() const override                   { return settings.otaBadCount; }
+    void    noteFailure(const String &version) override { settings.noteOtaFailure(version); }
+    void    notePending(const String &version) override { settings.noteOtaPending(version); }
+    void    clearFailures() override                    { settings.clearOtaFailures(); }
+};
+
+static void beginCore() {
+    static SettingsOtaStore store;
+    LovGlodCore::Product p = {};
+    p.userAgent    = USER_AGENT;
+    p.version      = FW_VERSION;
+    p.otaPublicKey = OTA_PUBLIC_KEY_PEM;
+    p.otaAsset     = OTA_ASSET_NAME;
+    p.otaManifest  = OTA_MANIFEST_NAME;
+    LovGlodCore::Hooks h = {};
+    h.otaProgress = onOtaProgress;
+    LovGlodCore::begin(p, h, store, Serial);
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 void setup() {
 #ifdef PIN_PWR_HOLD
@@ -607,6 +642,7 @@ void setup() {
 
     status.resetReason = resetReasonText();
     settings.load();
+    beginCore();
     settings.noteBoot(esp_reset_reason() == ESP_RST_POWERON, resetWasAbnormal());
     checkRollbackState();
     status.otaOnTrial = gOtaOnTrial;
@@ -621,7 +657,6 @@ void setup() {
     Screen::withFace([](Face &f) { f.world.net = Net::Boot; });
 
     Input::begin(onGesture, settings.rotated);
-    Updater::onProgress(onOtaProgress);
 
     delay(1200);                             // let the boot blink show
     if (settings.hasWifi()) beginConnect();
@@ -671,7 +706,11 @@ void loop() {
                 gNextTableFetch = millis();
             }
             if (!pushActive()) {
-                if (gFetchNow || (int32_t)(millis() - gNextScheduleFetch) >= 0) refreshSchedule();
+                if (gFetchNow || (int32_t)(millis() - gNextScheduleFetch) >= 0) {
+                    refreshSchedule();
+                    if (gNetCheckOnFail && !gDataOk) NetCheck::run();
+                    gNetCheckOnFail = false;
+                }
                 if ((int32_t)(millis() - gNextTableFetch) >= 0) refreshTable();
                 serviceLive();
             } else if (gInLiveWindow) {

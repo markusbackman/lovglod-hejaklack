@@ -37,7 +37,7 @@ jobs:
             V="${GITHUB_REF_NAME#v}"
           fi
           # The device compares the string as-is; refuse anything ambiguous.
-          if ! printf '%s' "$V" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$'; then
+          if ! printf '%s' "$V" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'; then
             echo "::error::Invalid version: '$V' (expected 1.2.3 or 1.3.0-rc1)"
             exit 1
           fi
@@ -105,6 +105,16 @@ jobs:
               || { echo "::error::Signature does not verify against include/ota_pubkey.h"; exit 1; }
             SIG=$(base64 -w0 dist/firmware-$B.sig)
 
+            # Binds version, sha256 and size together, so an old binary can't be
+            # offered under a newer number. Must be byte for byte the same as
+            # OtaPolicy::manifestMessage() in lovglod-core; devices require it.
+            printf 'lovglod-ota-manifest-v1\nversion=%s\nsha256=%s\nsize=%s\n' "$V" "$SHA" "$SIZE" > manifest.msg
+            openssl dgst -sha256 -sign signing_key.pem -out manifest.sig manifest.msg
+            openssl dgst -sha256 -verify pubkey.pem -signature manifest.sig manifest.msg \
+              || { echo "::error::Manifest signature does not verify"; exit 1; }
+            MSIG=$(base64 -w0 manifest.sig)
+            rm -f manifest.msg manifest.sig
+
             [ "$SIZE" -le "$LIMIT" ] || { echo "::error::$BIN is $SIZE bytes, the slot holds $LIMIT"; exit 1; }
             strings "$BIN" | grep -q "Hejaklack/$V" || { echo "::error::FW_VERSION $V not found in $BIN"; exit 1; }
 
@@ -114,7 +124,8 @@ jobs:
             "url": "https://github.com/${{ github.repository }}/releases/download/$TAG/firmware-$B.bin",
             "sha256": "$SHA",
             "size": $SIZE,
-            "sig": "$SIG"
+            "sig": "$SIG",
+            "manifest_sig": "$MSIG"
           }
           EOF
 

@@ -7,6 +7,7 @@
 #include "shl.h"
 #include "updater.h"
 #include "netcheck.h"
+#include "request_guard.h"
 #include "web_assets.h"
 #include <WiFi.h>
 #include <WebServer.h>
@@ -405,33 +406,55 @@ void handleRoot() {
     else if (!serveAsset("/")) server.send(500, "text/plain", "admin-sidan saknas i bygget");
 }
 
+// Same protection as LövGlöd: a web page elsewhere must not be able to steer
+// the board through the visitor's browser. The Host has to be our own (stops
+// DNS rebinding), and a POST has to come from our own page.
+bool requestAllowed() {
+    const std::string host = server.hostHeader().c_str();
+    bool ok = gApMode || RequestGuard::hostAllowed(host, WiFi.localIP().toString().c_str(), DEVICE_HOSTNAME);
+    if (ok && server.method() != HTTP_GET && server.method() != HTTP_HEAD)
+        ok = RequestGuard::sameOrigin(host, server.header("Origin").c_str(), server.header("Referer").c_str());
+    if (!ok) {
+        Serial.printf("[portal] Avvisad: %s, Host %s\n", server.uri().c_str(), host.c_str());
+        server.send(403, "text/plain", "403");
+    }
+    return ok;
+}
+
 // One gate per side: station routes don't exist in the portal and vice versa.
-bool stationOnly() { if (!gApMode) return false; server.send(404, "text/plain", "404"); return true; }
+enum class Side { Setup, Station };
+void route(const char *path, HTTPMethod method, Side side, void (*handler)()) {
+    server.on(path, method, [side, handler] {
+        if (!requestAllowed()) return;
+        if ((side == Side::Setup) != gApMode) { server.send(404, "text/plain", "404"); return; }
+        handler();
+    });
+}
 
 void registerRoutes() {
     if (gRoutesRegistered) return;
     gRoutesRegistered = true;
-    static const char *hdrs[] = {"If-None-Match"};
-    server.collectHeaders(hdrs, 1);
+    static const char *hdrs[] = {"If-None-Match", "Origin", "Referer"};
+    server.collectHeaders(hdrs, 3);
 
-    server.on("/", HTTP_GET, handleRoot);
+    server.on("/", HTTP_GET, [] { if (requestAllowed()) handleRoot(); });
     // The OSes' "is there internet?" URLs. Answering with the setup page is
     // what makes the login sheet pop up.
     for (const char *probe : {"/hotspot-detect.html", "/library/test/success.html", "/generate_204", "/gen_204",
                               "/ncsi.txt", "/connecttest.txt", "/redirect", "/canonical.html"})
-        server.on(probe, HTTP_GET, [] { if (gApMode) handleSetup(); else server.send(404, "text/plain", "404"); });
-    server.on("/save", HTTP_POST, [] { if (gApMode) handleSave(); else server.send(404, "text/plain", "404"); });
+        route(probe, HTTP_GET, Side::Setup, handleSetup);
+    route("/save", HTTP_POST, Side::Setup, handleSave);
 
-    server.on("/api/state",     HTTP_GET,  [] { if (!stationOnly()) handleState(); });
-    server.on("/api/settings",  HTTP_POST, [] { if (!stationOnly()) handleSettings(); });
-    server.on("/api/event",     HTTP_POST, [] { if (!stationOnly()) handleEvent(); });
-    server.on("/api/push",      HTTP_POST, [] { if (!stationOnly()) handlePush(); });
-    server.on("/api/refresh",   HTTP_POST, [] { if (!stationOnly()) handleRefresh(); });
-    server.on("/api/ota/check", HTTP_POST, [] { if (!stationOnly()) handleOtaCheck(); });
-    server.on("/api/restart",   HTTP_POST, [] { if (!stationOnly()) handleRestart(); });
-    server.on("/api/forget",    HTTP_POST, [] { if (!stationOnly()) handleForget(); });
-    server.on("/api/debug",     HTTP_GET,  [] { if (!stationOnly()) handleDebug(); });
-    server.onNotFound(handleNotFound);
+    route("/api/state",     HTTP_GET, Side::Station, handleState);
+    route("/api/settings",  HTTP_POST, Side::Station, handleSettings);
+    route("/api/event",     HTTP_POST, Side::Station, handleEvent);
+    route("/api/push",      HTTP_POST, Side::Station, handlePush);
+    route("/api/refresh",   HTTP_POST, Side::Station, handleRefresh);
+    route("/api/ota/check", HTTP_POST, Side::Station, handleOtaCheck);
+    route("/api/restart",   HTTP_POST, Side::Station, handleRestart);
+    route("/api/forget",    HTTP_POST, Side::Station, handleForget);
+    route("/api/debug",     HTTP_GET, Side::Station, handleDebug);
+    server.onNotFound([] { if (requestAllowed()) handleNotFound(); });
 }
 
 }  // namespace

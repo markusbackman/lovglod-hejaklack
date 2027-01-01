@@ -21,7 +21,9 @@ void Settings::load() {
     rotated           = prefs.getBool("rotated", ROTATED_DEFAULT);
     scoreStrip        = prefs.getBool("strip", true);
     goalDelayS        = prefs.getUChar("goaldly", GOAL_DELAY_DEFAULT_S);
+    const bool delayArena = prefs.getBool("goaldlyarena", false);
     otaSource         = prefs.getString("otasrc", OTA_DEFAULT_SOURCE);
+    if (otaSource == "markusbackman/hejaklack") otaSource = OTA_DEFAULT_SOURCE;   // old default, wrong name
     otaBeta           = prefs.getBool("otabeta", false);
     otaBadVersion     = prefs.getString("otabadv", "");
     otaBadCount       = prefs.getUChar("otabadc", 0);
@@ -47,6 +49,13 @@ void Settings::load() {
     if (sleepFrom > 23) sleepFrom = SLEEP_FROM_DEFAULT;
     if (sleepTo > 23) sleepTo = SLEEP_TO_DEFAULT;
     if (goalDelayS > GOAL_DELAY_MAX_S) goalDelayS = GOAL_DELAY_MAX_S;
+    // The delay used to count from when SHL reported the goal; it now counts
+    // from when it was scored, so an old value is too low. Raised once, like
+    // LövGlöd does; lowering it afterwards sticks.
+    if (!delayArena) {
+        if (goalDelayS < GOAL_DELAY_DEFAULT_S) goalDelayS = GOAL_DELAY_DEFAULT_S;
+        save();
+    }
 }
 
 void Settings::save() {
@@ -64,6 +73,7 @@ void Settings::save() {
     prefs.putBool("rotated", rotated);
     prefs.putBool("strip", scoreStrip);
     prefs.putUChar("goaldly", goalDelayS);
+    prefs.putBool("goaldlyarena", true);    // see load()
     prefs.putString("otasrc", otaSource);
     prefs.putBool("otabeta", otaBeta);
     prefs.putString("otabadv", otaBadVersion);
