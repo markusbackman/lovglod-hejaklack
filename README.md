@@ -24,7 +24,7 @@ ESP32-S3 display as the face. `build.py` builds one version per display:
 | Version | Display | Scale | Figure size |
 |---|---|---|---|
 | `build/lcd128/` | ESP32-S3-LCD-1.28: 1.28" IPS 240×240, GC9A01, no touch, Ø35.6 screen | 1.55× | 98 × 84 × 110 mm |
-| `build/lcd146/` | ESP32-S3-Touch-LCD-1.46B: 1.46" IPS 412×412, touch, no cover glass, Ø39.4 LCD | 1.7× | 107 × 92 × 121 mm |
+| `build/lcd146/` | ESP32-S3-Touch-LCD-1.46B: 1.46" IPS 412×412, touch, no cover glass, Ø39.4 LCD | 1.45× | 91 × 78 × 104 mm |
 
 ```
 .venv/bin/python build.py            # all versions
@@ -64,10 +64,11 @@ and links to Waveshare's own drawings and STEP files.
 - The visor dome is cut flat. A 1.6 mm lip with a round window holds the display glass
   from the front: Ø33.4 window over the 1.28's Ø32.4 lit area, Ø37.36 window over the 1.46B's
   Ø37.36 viewing area (the lip rests about 1 mm on the LCD's black border, Ø39.36).
-  The lip is green with a 1.5 mm yellow ring around the window (`FACE_RING`), like the ear rings.
+  The lip is green with a yellow ring around the window (`ring`), like the ear rings. The 1.46B's
+  figure is scaled so that window and ring take the full height of the oval visor opening.
   The display settles to the bottom of its slot (0.3 mm larger than it): that centres it
   sideways and leaves it slightly low (1.28: 0.3 mm, 1.46B: 0.45 mm on its sloped shoulders), so
-  the window is centred that much below the slot centre, on the display's resting position.
+  the slot centre is that much above the window, which is centred in the visor.
 - The display drops into a vertical slot from the top, sized to the widest part (1.28: the
   Ø36.5 PCB, 8.5 deep; 1.46B: the Ø39.36 LCD, 11.7 deep for the pin header on the back).
   The 1.46B isn't round at the bottom: its LCD and PCB slope down to the USB-C edge, and the slot
@@ -185,8 +186,10 @@ belong to IF Björklöven.
   0.2 to 0.08 mm towards the top (`cap_layers()`), against rings on the helmet.
 - 2027-01-01: sleeve stripes and ear rings redrawn from fitted curves, scarf and helmet stripe
   borders straightened, yellow patches under the ears painted green.
-- 2027-01-01: the visor around the window is green with a yellow ring instead of black. Only the
-  paint changed; the shape is the same.
+- 2027-01-01: the visor around the window is green with a yellow ring instead of black.
+- 2027-01-01: lcd146 went from 1.7× to 1.45×, so the round screen fills the height of the visor. The
+  flat face is 1.3 mm further back (`face_y`), which keeps about 1.2 mm of wall at the front of the
+  neck.
 
 ## Don't
 
@@ -224,7 +227,9 @@ belong to IF Björklöven.
 - Don't take the display out through the back of the head: its lower edge is
   below the back of the head, so the cut would have to go through the scarf.
 - Don't put the 1.28's USB-C at the bottom: at 1.55× the neck is too thin for the plug pocket.
-  (The 1.46B at 1.7× does have it at the bottom, with 1.9 mm of wall at the front of the neck.)
+  (The 1.46B at 1.45× does have it at the bottom, with about 1.2 mm of wall at the front.)
+- Don't scale the 1.46B version below 1.45×: at 1.38× the slot and the plug pocket break through the
+  front of the neck and body, and there is no room left for the yellow ring.
 - Don't route the 1.46B cable out of the waist port or horizontally through the base: the
   port is only ~10 mm below the plug's end, and a horizontal run through the 15 mm base breaks out
   just in front of or just behind the narrow bottom of the body.

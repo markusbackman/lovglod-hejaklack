@@ -34,11 +34,14 @@ BAMBU_SETTINGS = HERE / "bambu_x2d_settings.json"
 #   usb:     "top" (90-degree plug, cable back into the neck channel) or "bottom"
 #            (straight plug pointing down, in a pocket under the display)
 #   usb_y:   USB-C receptacle centre, mm behind the glass front (bottom only)
+#   ring:    width of the yellow ring around the window, like the ones on the ears; the rest of
+#            the visor is green. Black there doubled the black of the switched-on face
+#   face_y:  front of the lip in model units, if not -40.29 (further back: thicker neck in front)
 #   shoulder: board outline below the circle, (+-x, z) from centre (bottom only)
 DISPLAYS = {
     # 1.28" IPS 240x240, GC9A01, no touch. 1.55x: the visor (27.4 u tall) still frames the
     # 35.6 mm screen and the USB plug fits under the helmet top; 1.4x breaks the helmet.
-    "lcd128": dict(name="Waveshare ESP32-S3-LCD-1.28", scale=1.55, slot_d=36.5,
+    "lcd128": dict(name="Waveshare ESP32-S3-LCD-1.28", scale=1.55, ring=1.5, slot_d=36.5,
                    tab_r=21.1, tab_w=18.4, glass_d=35.6, active_d=32.4, window_d=33.4, depth=7.9,
                    usb="top"),
     # 1.46B: 1.46" IPS 412x412, touch, no cover glass. From the B STEP and drawing: LCD
@@ -50,7 +53,7 @@ DISPLAYS = {
     # (17.05, -12.95) is the side button at (16.5, -12.6) plus ~0.6 mm, so the slot never presses it.
     # The slope the display rests on runs from (13.82, -15.89) to (9.79, -20.35); the last
     # point is the corner below it, 0.25 mm low so it stays clear.
-    "lcd146": dict(name="Waveshare ESP32-S3-Touch-LCD-1.46B (no cover glass)", scale=1.7, slot_d=39.36,
+    "lcd146": dict(name="Waveshare ESP32-S3-Touch-LCD-1.46B (no cover glass)", scale=1.45, ring=0.9, face_y=-39.39, slot_d=39.36,
                    tab_r=23.12, tab_w=19.6, glass_d=39.36, active_d=37.36, window_d=37.36, depth=11.1,
                    usb="bottom", usb_y=6.75,
                    shoulder=[(19.68, -0.64), (19.42, -3.82), (18.91, -6.31), (18.13, -8.74),
@@ -64,8 +67,6 @@ FLEX_W, FLEX_ROOM = 15.2, 0.8   # usb="bottom": room under the LCD flex (14.04 w
                         # neck is thin in front, and the full tab width left 0.65 mm of wall
 DEPTH_FIT = 0.6         # front/back play in slot (0.5 mm foam takes it up)
 LIP = 1.6               # lip thickness in front of the glass
-FACE_RING = 1.5         # yellow ring around the window, like the ones on the ears; the rest of the
-                        # visor is green. Black there doubled the black of the switched-on face
 PLUG_H = 9.0            # 90-degree USB-C plug body above the receptacle mouth (usb="top")
 # Straight USB-C plug (usb="bottom"): a common overmold, 12.4 x 6.5 x 25 mm incl. the stiff
 # part of the strain relief, plus 20 % room, centred on the receptacle.
@@ -97,7 +98,7 @@ PIN_D, PIN_H, PIN_FIT = 4.0, 3.0, 0.4
 def use_display(key):
     """Set the module-level geometry for one display."""
     global DISPLAY, OUT, SCALE, TAB_R, TAB_W, GLASS_D, ACTIVE_D, DISPLAY_DEPTH, WINDOW_D
-    global CX, CZ, FACE_Y, VISOR_A, VISOR_B, CAP_Z, SLOT_FRONT, SLOT_BACK, SLOT_R, CAP_FRONT_Y
+    global CX, CZ, WINDOW_Z, FACE_Y, VISOR_A, VISOR_B, CAP_Z, SLOT_FRONT, SLOT_BACK, SLOT_R, CAP_FRONT_Y
     global REST, CHANNEL_Y, PLUG, CHANNEL_PTS, PORT, PORT_Y, MAGNETS, PINS, USB_BOTTOM, PLUG_Y
     d = DISPLAY = DISPLAYS[key]
     OUT = HERE / "build" / key
@@ -107,7 +108,7 @@ def use_display(key):
     DISPLAY_DEPTH, WINDOW_D = d["depth"], d["window_d"]
 
     CX, CZ = u(29.06), u(50.06)             # visor centre (front = -Y)
-    FACE_Y = u(-40.29)                      # flat face plane, front of the lip
+    FACE_Y = u(d.get("face_y", -40.29))     # flat face plane, front of the lip
     VISOR_A, VISOR_B = u(15.88), u(13.53)   # half-axes of the visor cut (x, z)
     CAP_Z = u(62.35)                        # cap seam height (head is wide enough here)
     SLOT_FRONT = FACE_Y + LIP
@@ -122,6 +123,8 @@ def use_display(key):
     if USB_BOTTOM:
         (x0, z0), (x1, z1) = d["shoulder"][5], d["shoulder"][7]
         REST = FIT * np.hypot(x0 - x1, z0 - z1) / (x0 - x1)
+    WINDOW_Z = CZ                           # the window is centred in the visor; the display rests
+    CZ += REST                              # REST below the slot centre, so the slot sits higher
     if USB_BOTTOM:
         # straight plug pointing down from the USB mouth; the channel starts at its end and
         # runs back to the back port
@@ -272,13 +275,12 @@ def near_box(V, T, px, pz, b):
             & (C[:, 1] > PORT_Y0))
 
 
-def port_fill(V, T, P):
+def port_fill(V, T, P, px, pz):
     """Replace the model's USB port (raised rim + shallow recess on the back) with plain body, for
     usb="bottom". Returns (cutter, {colour: solid}): subtract the cutter, then add the solids.
     The new surface is a smooth sheet through the body around the port, stiffer across than up, so
     the ridges of the waist band run on. The band's stripes continue as parabolas."""
     from scipy.interpolate import RBFInterpolator
-    px, pz = PORT["x"], PORT["z"]
     (x0, x1, z0, z1), r = PORT_PATCH, 2.5
     tri = V[T]
     n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
@@ -375,7 +377,7 @@ def visor_rest(V, T, P):
     """What is left of Meshy's black visor dome around the flat face."""
     C = V[T].mean(1)
     return (np.isin(P, (BLACK, WHITE)) & (C[:, 1] < -30 * SCALE)
-            & (((C[:, 0] - CX) / VISOR_A) ** 2 + ((C[:, 2] - CZ) / VISOR_B) ** 2 < 1.15 ** 2))
+            & (((C[:, 0] - CX) / VISOR_A) ** 2 + ((C[:, 2] - WINDOW_Z) / VISOR_B) ** 2 < 1.15 ** 2))
 
 
 def build_one():
@@ -402,7 +404,9 @@ def build_one():
     model = model + tool("base_top", disc, BLACK)
     print(f"base top levelled at z = {top_z:.2f} mm")
     if USB_BOTTOM:
-        cutter, fills = port_fill(V, T, P)
+        k = SCALE / PAINT_SCALE             # port_fill is tuned in mm at 1.7x
+        cutter, fills = port_fill(V / k, T, P, PORT["x"] / k, PORT["z"] / k)
+        cutter, fills = cutter.scale([k] * 3), {c: q.scale([k] * 3) for c, q in fills.items()}
         model = model - cutter
         for c, q in fills.items():
             model = model + tool("port_fill_" + CODE_NAME[c], q, c)
@@ -411,13 +415,13 @@ def build_one():
     cap_region = box(-big, big, CAP_FRONT_Y, big, CAP_Z, big)
     tool("cap_seam", cap_region, None)
 
-    visor = tool("visor", ellipse_y(CX, CZ, VISOR_A, VISOR_B, -120, FACE_Y), GREEN)
+    visor = tool("visor", ellipse_y(CX, WINDOW_Z, VISOR_A, VISOR_B, -120, FACE_Y), GREEN)
     # The display settles to the bottom of the slot (FIT larger than it): centred sideways,
-    # REST low. The window sits on that resting position, not on the slot centre.
-    window = tool("window", cyl_y(CX, CZ - REST, WINDOW_D / 2, FACE_Y - 2, SLOT_FRONT + 0.01), YELLOW)
+    # REST low. The window sits on that resting position, WINDOW_Z, not on the slot centre.
+    window = tool("window", cyl_y(CX, WINDOW_Z, WINDOW_D / 2, FACE_Y - 2, SLOT_FRONT + 0.01), YELLOW)
     # the lip around the window, taken out and put back in its own colour
-    ring = tool("face_ring", cyl_y(CX, CZ - REST, WINDOW_D / 2 + FACE_RING, FACE_Y, SLOT_FRONT)
-                - cyl_y(CX, CZ - REST, WINDOW_D / 2, FACE_Y - 1, SLOT_FRONT + 1), YELLOW)
+    ring = tool("face_ring", cyl_y(CX, WINDOW_Z, WINDOW_D / 2 + DISPLAY["ring"], FACE_Y, SLOT_FRONT)
+                - cyl_y(CX, WINDOW_Z, WINDOW_D / 2, FACE_Y - 1, SLOT_FRONT + 1), YELLOW)
     slot = tool("slot", m3d.Manifold.batch_hull(
         [cyl_y(CX, CZ, SLOT_R, SLOT_FRONT, SLOT_BACK), cyl_y(CX, CAP_Z + 5, SLOT_R, SLOT_FRONT, SLOT_BACK)]
         + [cyl_y(CX + side * x, CZ + z, FIT, SLOT_FRONT, SLOT_BACK)
