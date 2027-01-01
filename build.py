@@ -1,7 +1,7 @@
 """Astro fan with a round Waveshare ESP32-S3 display as the face, one build per display.
 
 Reads the Meshy 3MF (Bambu paint), cleans the paint, scales it, and cuts:
-  - the visor dome flat, with a black lip and a round window over the screen
+  - the visor dome flat, with a lip and a round window over the screen
   - a vertical slot behind the lip; the display drops in from the top
     (lcd128: USB at the top, image rotated 180 degrees in firmware;
      lcd146: USB at the bottom with a straight plug in a pocket below the display)
@@ -64,6 +64,8 @@ FLEX_W, FLEX_ROOM = 15.2, 0.8   # usb="bottom": room under the LCD flex (14.04 w
                         # neck is thin in front, and the full tab width left 0.65 mm of wall
 DEPTH_FIT = 0.6         # front/back play in slot (0.5 mm foam takes it up)
 LIP = 1.6               # lip thickness in front of the glass
+FACE_RING = 1.5         # yellow ring around the window, like the ones on the ears; the rest of the
+                        # visor is green. Black there doubled the black of the switched-on face
 PLUG_H = 9.0            # 90-degree USB-C plug body above the receptacle mouth (usb="top")
 # Straight USB-C plug (usb="bottom"): a common overmold, 12.4 x 6.5 x 25 mm incl. the stiff
 # part of the strain relief, plus 20 % room, centred on the receptacle.
@@ -369,11 +371,19 @@ def main():
         build_one()
 
 
+def visor_rest(V, T, P):
+    """What is left of Meshy's black visor dome around the flat face."""
+    C = V[T].mean(1)
+    return (np.isin(P, (BLACK, WHITE)) & (C[:, 1] < -30 * SCALE)
+            & (((C[:, 0] - CX) / VISOR_A) ** 2 + ((C[:, 2] - CZ) / VISOR_B) ** 2 < 1.15 ** 2))
+
+
 def build_one():
     t0 = time.time()
     V, T, P, _ = load_3mf(SRC)
     settings = BAMBU_SETTINGS.read_bytes()
     V, T, P = cleaned_paint(V * PAINT_SCALE, T, P)
+    P[visor_rest(V, T, P)] = GREEN
     model = m3d.Manifold(m3d.Mesh(vert_properties=V.astype(np.float32), tri_verts=T.astype(np.uint32),
                                   face_id=np.arange(len(T), dtype=np.uint32)))
     model_id = model.original_id()
@@ -401,10 +411,13 @@ def build_one():
     cap_region = box(-big, big, CAP_FRONT_Y, big, CAP_Z, big)
     tool("cap_seam", cap_region, None)
 
-    visor = tool("visor", ellipse_y(CX, CZ, VISOR_A, VISOR_B, -120, FACE_Y), BLACK)
+    visor = tool("visor", ellipse_y(CX, CZ, VISOR_A, VISOR_B, -120, FACE_Y), GREEN)
     # The display settles to the bottom of the slot (FIT larger than it): centred sideways,
     # REST low. The window sits on that resting position, not on the slot centre.
-    window = tool("window", cyl_y(CX, CZ - REST, WINDOW_D / 2, FACE_Y - 2, SLOT_FRONT + 0.01), BLACK)
+    window = tool("window", cyl_y(CX, CZ - REST, WINDOW_D / 2, FACE_Y - 2, SLOT_FRONT + 0.01), YELLOW)
+    # the lip around the window, taken out and put back in its own colour
+    ring = tool("face_ring", cyl_y(CX, CZ - REST, WINDOW_D / 2 + FACE_RING, FACE_Y, SLOT_FRONT)
+                - cyl_y(CX, CZ - REST, WINDOW_D / 2, FACE_Y - 1, SLOT_FRONT + 1), YELLOW)
     slot = tool("slot", m3d.Manifold.batch_hull(
         [cyl_y(CX, CZ, SLOT_R, SLOT_FRONT, SLOT_BACK), cyl_y(CX, CAP_Z + 5, SLOT_R, SLOT_FRONT, SLOT_BACK)]
         + [cyl_y(CX + side * x, CZ + z, FIT, SLOT_FRONT, SLOT_BACK)
@@ -448,6 +461,7 @@ def build_one():
     for t in (cap_region, visor, window, slot, plug, chan, port, mag_front):
         if t is not None:
             front = front - t
+    front = (front - ring) + ring
     front = front + (pins ^ model)  # pins only where they sit on the seam
     cap = model ^ cap_region
     for t in cap_cuts:
@@ -537,7 +551,7 @@ def checks(meshes, V0):
     print("wall check (cut face -> nearest original surface vertex):")
     for part, m in meshes.items():
         C = m["V"][m["T"]].mean(1)
-        for name in sorted(set(m["src"]) - {"model", "cap_seam", "visor", "window", "port", "pins", ""}):
+        for name in sorted(set(m["src"]) - {"model", "cap_seam", "visor", "window", "face_ring", "port", "pins", ""}):
             if name.startswith("port_fill") or name == "base_top":   # outer surface, not a cut
                 continue
             sel = m["src"] == name

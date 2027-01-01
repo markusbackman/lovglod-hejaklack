@@ -61,9 +61,10 @@ and links to Waveshare's own drawings and STEP files.
 
 ## How it works
 
-- The visor dome is cut flat. A 1.6 mm black lip with a round window holds the display glass
+- The visor dome is cut flat. A 1.6 mm lip with a round window holds the display glass
   from the front: Ø33.4 window over the 1.28's Ø32.4 lit area, Ø37.36 window over the 1.46B's
   Ø37.36 viewing area (the lip rests about 1 mm on the LCD's black border, Ø39.36).
+  The lip is green with a 1.5 mm yellow ring around the window (`FACE_RING`), like the ear rings.
   The display settles to the bottom of its slot (0.3 mm larger than it): that centres it
   sideways and leaves it slightly low (1.28: 0.3 mm, 1.46B: 0.45 mm on its sloped shoulders), so
   the window is centred that much below the slot centre, on the display's resting position.
@@ -184,9 +185,13 @@ belong to IF Björklöven.
   0.2 to 0.08 mm towards the top (`cap_layers()`), against rings on the helmet.
 - 2027-01-01: sleeve stripes and ear rings redrawn from fitted curves, scarf and helmet stripe
   borders straightened, yellow patches under the ears painted green.
+- 2027-01-01: the visor around the window is green with a yellow ring instead of black. Only the
+  paint changed; the shape is the same.
 
 ## Don't
 
+- Don't paint the visor around the window black again: the face has a black background too, so the
+  two together look like one large black area with a small face in it.
 - Don't put the cap back on the figure's plate while it has its own layer heights: the prime tower
   needs the same layer heights for everything on a plate.
 - Don't smooth the faint dimples on the helmet top by blurring the vertices: it was tried, and
