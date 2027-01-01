@@ -27,6 +27,10 @@ Node, Google Chrome and Xcode's command line tools.
 | `ark.swift` | Contact sheet: `swiftc -O ark.swift -o ut/ark && ut/ark ut/stillbilder ut/ark.jpg 4` |
 | `tillgangar/ansikte/` | The face in the video, a copy of `face/js/face.js` and `life.js` from commit 9b050db (pull request 5). To use a newer face, copy the files here and render again |
 
+The cameras and lights are set for a figure at 1.7x, so `film.js` enlarges the 1.45x figure to that
+size. If the scale, `face_y` or the window changes in `build.py`, change the numbers under
+"Figuren" in `film.js` and run with `--ny-figur`.
+
 `manus.js` talks to the face through `setWorld()` and `event()`, like the firmware does, plus a few
 internals (`acts`, `particles`, `goalFlash`, `nextMoment`, `_startAct`). Check those if the face
 engine changes. Random numbers are fixed, so the same script gives the same video.

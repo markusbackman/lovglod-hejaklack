@@ -19,14 +19,17 @@ R.setSize(W, H); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowM
 R.toneMapping = THREE.NoToneMapping;
 const scen = new THREE.Scene(); scen.background = new THREE.Color(0);
 
-// ── Figuren ──
+// ── Figuren ── byggs i 1,45× men visas i filmens mått (1,7×), så att kameror, ljus och
+// konfetti inte behöver ändras när figurens storlek gör det. Måtten följer build.py (lcd146).
+const SKALA = 1.7 / 1.45, FRAM = -39.39 * 1.7 + 45.85;      // läppens framsida: face_y i build.py
+const FONSTER = { r: 18.68 * SKALA, y: FRAM + 1.6 * SKALA + .04, z: 50.06 * 1.7 };
 const srgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
 const plast = (f, rough) => new THREE.MeshPhysicalMaterial({ color: f, roughness: rough, specularIntensity: .8 });
 const MAT = [plast(srgb(.075, .30, .20), .46), plast(srgb(.97, .80, .09), .44), plast(srgb(.045, .047, .05), .42), plast(srgb(.93, .93, .90), .42)];
 // Läppen runt skärmen är ett plant snitt med långa trianglar. Den får egna hörn, annars
 // smetas skuggningen ut i ränder när normalerna räknas ihop med visirets väggar.
 function plattaLappen(pos, idx) {
-    const Y = -22.643, nya = new Map(), extra = [], n = pos.length / 3;
+    const Y = FRAM, nya = new Map(), extra = [], n = pos.length / 3;
     for (let i = 0; i < idx.length; i += 3) {
         if (![0, 1, 2].every(k => Math.abs(pos[idx[i + k] * 3 + 1] - Y) < .02)) continue;
         for (let k = 0; k < 3; k++) { const v = idx[i + k]; if (!nya.has(v)) { nya.set(v, n + extra.length / 3); extra.push(pos[v * 3], pos[v * 3 + 1], pos[v * 3 + 2]); } idx[i + k] = nya.get(v); }
@@ -36,7 +39,7 @@ function plattaLappen(pos, idx) {
 async function del(namn) {
     const b = await (await fetch(`tillgangar/${namn}.bin`)).arrayBuffer(), h = new Uint32Array(b, 0, 5);
     let pos = new Float32Array(b, 20, h[0] * 3).slice();
-    for (let i = 0; i < pos.length; i += 3) { pos[i] -= 49.402; pos[i + 1] += 45.85; }
+    for (let i = 0; i < pos.length; i += 3) { pos[i] = pos[i] * SKALA - 49.402; pos[i + 1] = pos[i + 1] * SKALA + 45.85; pos[i + 2] *= SKALA; }
     const n = h[1] + h[2] + h[3] + h[4], idx = new Uint32Array(b, 20 + h[0] * 12, n).slice();
     pos = plattaLappen(pos, idx);
     const g = new THREE.BufferGeometry();
@@ -51,9 +54,9 @@ const duk = document.createElement('canvas'); duk.width = duk.height = SIZE * 2;
 const dg = duk.getContext('2d', { willReadFrequently: true });
 const tex = new THREE.CanvasTexture(duk); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
 const skarmMat = new THREE.MeshBasicMaterial({ map: tex });
-const skarm = new THREE.Mesh(new THREE.CircleGeometry(18.7, 96), skarmMat);
-skarm.rotation.x = Math.PI / 2; skarm.position.set(0, -21.0, 84.68); scen.add(skarm);
-const glod = new THREE.PointLight(0xffffff, 0, 0, 2); glod.position.set(0, -42, 84); scen.add(glod);
+const skarm = new THREE.Mesh(new THREE.CircleGeometry(FONSTER.r + .02, 96), skarmMat);
+skarm.rotation.x = Math.PI / 2; skarm.position.set(0, FONSTER.y, FONSTER.z); scen.add(skarm);
+const glod = new THREE.PointLight(0xffffff, 0, 0, 2); glod.position.set(0, FONSTER.y - 21, FONSTER.z - .7); scen.add(glod);
 const fx = new Face();
 let nastaHandelse = 0, ansTid = 0;
 function ansikte(t) {
