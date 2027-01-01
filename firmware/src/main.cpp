@@ -21,6 +21,7 @@
 #include <ESPmDNS.h>
 #include <esp_ota_ops.h>
 #include <esp_system.h>
+#include <esp_heap_caps.h>
 
 #include "config.h"
 #include "board.h"
@@ -222,14 +223,29 @@ static bool rememberedLiveGame(NextGame &out) {
     return true;
 }
 
+// Logs internal memory before a call to SHL and how long the call took. TLS
+// needs large blocks of internal RAM, and a stalled call stops the main loop.
+struct NetCall {
+    const char *what;
+    uint32_t t0;
+    explicit NetCall(const char *w) : what(w), t0(millis()) {
+        const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+        Serial.printf("[net] %s: ledigt %u, största block %u\n", what,
+                      (unsigned)heap_caps_get_free_size(caps), (unsigned)heap_caps_get_largest_free_block(caps));
+    }
+    ~NetCall() { Serial.printf("[net] %s: %lu ms\n", what, (unsigned long)(millis() - t0)); }
+};
+
 static void refreshSchedule() {
     gFetchNow = false;
     LastResult lr;
-    const bool resultOk = Shl::fetchLastResult(lr);
+    bool resultOk;
+    { NetCall c("resultat"); resultOk = Shl::fetchLastResult(lr); }
     if (resultOk) gLast = lr;
 
     NextGame n;
-    bool nextOk = Shl::fetchNextGame(n);
+    bool nextOk;
+    { NetCall c("nästa match"); nextOk = Shl::fetchNextGame(n); }
     NextGame live;
     if (rememberedLiveGame(live) && (!nextOk || n.uuid != live.uuid)) {
         n = live; nextOk = true;
@@ -261,7 +277,9 @@ static void refreshSchedule() {
 
 static void refreshTable() {
     Standing s;
-    if (Shl::fetchStanding(s)) {
+    bool ok;
+    { NetCall c("tabell"); ok = Shl::fetchStanding(s); }
+    if (ok) {
         // Same season (games played didn't go backwards): a changed place is news.
         if (gTable.valid && s.valid && s.played >= gTable.played) gRankMove += (int)gTable.rank - (int)s.rank;
         gTable = s;
