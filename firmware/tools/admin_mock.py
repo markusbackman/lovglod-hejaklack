@@ -5,20 +5,28 @@ without a board:
 
     python3 tools/admin_mock.py            → http://localhost:8766/
 
-Same files and the same JSON API as src/portal.cpp. Settings, events and the
+Same files and the same JSON API as lovglod-core's portal.cpp plus src/admin.cpp. Settings, events and the
 test-mode push change the fake state, so the preview reacts like the device.
 Standard library only.
 """
 import json
+import os
 import sys
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+# The page itself comes with lovglod-core: what PlatformIO fetched, or a checkout of your own.
+CORE = Path(os.environ["LOVGLOD_CORE"]) if "LOVGLOD_CORE" in os.environ else next(
+    iter(sorted((ROOT / ".pio/libdeps").glob("*/lovglod-core"))), None)
+if not CORE:
+    sys.exit("lovglod-core saknas: kör pio pkg install, eller sätt LOVGLOD_CORE=<utcheckning>")
 FILES = {
-    "/": (ROOT / "web/admin.html", "text/html; charset=utf-8"),
-    "/admin.js": (ROOT / "web/admin.js", "text/javascript; charset=utf-8"),
+    "/": (CORE / "web/index.html", "text/html; charset=utf-8"),
+    "/admin.css": (CORE / "web/admin.css", "text/css; charset=utf-8"),
+    "/admin.js": (CORE / "web/admin.js", "text/javascript; charset=utf-8"),
+    "/product.js": (ROOT / "web/product.js", "text/javascript; charset=utf-8"),
     "/face.js": (ROOT.parent / "face/js/face.js", "text/javascript; charset=utf-8"),
 }
 T0 = time.time()
@@ -32,16 +40,15 @@ STATE = {
                    "confetti1": "#2E9E6B", "confetti2": "#FFD000", "confetti3": "#FFFFFF"},
         "brightness": 70, "nightBrightness": 15, "sleepFrom": 23, "sleepTo": 7, "rotated": True,
         "scoreStrip": True, "goalDelayS": 35, "otaSource": "markusbackman/bjorkloven-hejaklack", "otaBeta": False,
-        "debugPush": False, "name": "",
+        "debugPush": False, "name": "", "statsLevel": 2,
     },
-    "eventSeq": 0, "lastEvent": "", "push": None, "statsLevel": 2,
+    "eventSeq": 0, "lastEvent": "", "push": None,
 }
 
 
-def world():
+def match():
     now = int(time.time())
     w = {
-        "net": "ok", "held": False, "tilt": 0,
         "last": {"opp": "LHC", "home": False, "us": 3, "them": 2, "when": now - 4 * 86400,
                  "won": True, "ot": False, "so": False},
         "next": {"opp": "FHC", "home": True, "start": now + 26 * 3600},
@@ -55,6 +62,7 @@ def world():
 
 def state():
     return {
+        "title": "Hejaklack", "host": "hejaklack.local", "boots": 42, "badBoots": 0, "goalDelayMax": 180,
         "fw": "0.1.0-dev", "board": "ESP32-S3-Touch-LCD-1.46 (mock)", "name": STATE["settings"]["name"],
         "ip": "127.0.0.1", "rssi": -58, "uptime": int(time.time() - T0), "heap": 182000, "psram": 8100000,
         "time": int(time.time()), "timeSynced": True, "state": "Testläge" if STATE["push"] else "Mellan matcherna",
@@ -63,9 +71,9 @@ def state():
         "fps": 30, "renderUs": 2100, "pushUs": 14300, "bands": 6,
         "eventSeq": STATE["eventSeq"], "lastEvent": STATE["lastEvent"],
         "mood": "live" if STATE["push"] else "proud",
-        "world": world(), "settings": STATE["settings"],
+        "face": {"net": "ok", "held": False, "tilt": 0}, "match": match(), "settings": STATE["settings"],
         "ota": {"result": "Senaste versionen körs", "checkedAt": int(time.time()) - 3600, "nextInMin": 660, "onTrial": False},
-        "stats": {"level": STATE["statsLevel"], "code": "4821-3907", "result": "Ingen rapport skickad än"},
+        "stats": {"available": True, "code": "4821-3907", "result": "Ingen rapport skickad än"},
         "shl": {"sse": bool(STATE["push"]), "frames": 0, "reconnects": 0, "httpErrors": 0, "error": ""},
     }
 
@@ -95,7 +103,6 @@ class H(BaseHTTPRequestHandler):
         body = json.loads(self.rfile.read(n) or b"{}")
         s = STATE["settings"]
         if self.path == "/api/settings":
-            STATE["statsLevel"] = body.get("statsLevel", STATE["statsLevel"])
             for k, v in body.items():
                 if k == "colors":
                     s["colors"].update(v)
@@ -111,7 +118,7 @@ class H(BaseHTTPRequestHandler):
                 return self._send(404, "Testläget är av", "text/plain; charset=utf-8")
             STATE["push"] = None if body.get("end") else body.get("live")
             return self._send(200, json.dumps({"ok": True}))
-        if self.path in ("/api/refresh", "/api/ota/check", "/api/restart", "/api/forget", "/api/stats/send"):
+        if self.path in ("/api/refresh", "/api/ota/check", "/api/restart", "/api/forget", "/api/stats/send", "/api/netcheck"):
             return self._send(200, json.dumps({"ok": True, "msg": "Klart (mock)"}))
         self._send(404, "404", "text/plain")
 

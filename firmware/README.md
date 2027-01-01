@@ -60,18 +60,23 @@ when they happened in the arena, so SHL's own lag comes off the delay.
 
 ## Admin page
 
+The page itself, the WiFi setup and the common API come from lovglod-core and are the same in
+LövGlöd. `web/product.js` and `src/admin.cpp` add what only a Hejaklack has: the face, the
+colours, its settings and the reaction buttons.
+
 `http://hejaklack.local` runs the simulator's engine (`../face/js/face.js`, embedded at
 build time by `tools/embed_web.py`) with the device's state, so the preview matches the
 display. From there: five themes or your own colour per role, brightness and night
 brightness, sleep hours, TV delay, 180° rotation, test buttons for every reaction, a test
 mode that pushes a match state, match data, OTA source and beta channel, debug log.
 
-JSON API (`src/portal.cpp`): `GET /api/state`, `POST /api/settings`, `POST /api/event
+JSON API (lovglod-core's `portal.cpp`; `/api/event` is in `src/admin.cpp`): `GET /api/state`, `POST /api/settings`, `POST /api/event
 {"name":"goalUs"}`, `POST /api/push {"live":{…}}` / `{"end":true}` (only with test mode
-on), `POST /api/refresh`, `/api/ota/check`, `/api/stats/send`, `/api/restart`, `/api/forget`,
+on), `POST /api/refresh`, `/api/ota/check`, `/api/netcheck`, `/api/stats/send`, `/api/restart`, `/api/forget`,
 `GET /api/debug`.
 
-Work on the page without a board: `python3 tools/admin_mock.py` → http://localhost:8766/.
+Work on the page without a board: `python3 tools/admin_mock.py` → http://localhost:8766/. It
+serves the lovglod-core that PlatformIO fetched; set `LOVGLOD_CORE` to use a checkout.
 
 The same API answers over USB serial, for a board that isn't reachable on the network: one
 command per line, `<path> [json]`, reply `@<status> <body>`. For example
@@ -97,11 +102,12 @@ src/screen.cpp      30 fps: bands rasterized on both cores, pushed in order by a
                     DMA runs; skips unchanged bands, night dimming
 src/display.cpp     esp_lcd panel setup and backlight; panel_spd2010.c / panel_gc9a01.c vendored (Apache-2.0)
 src/input.cpp       SPD2010 touch → tap/long press; QMI8658 → lift, put down, shake, knock, tilt
-src/portal.cpp      captive portal, admin page, JSON API
-src/settings.cpp    NVS
+src/admin.cpp       our part of the admin page's API: face state, colours, reactions, test mode
+src/settings.cpp    our own settings in NVS, on top of the shared ones
 lovglod-core        shared with LövGlöd (github.com/markusbackman/lovglod-core): SHL API + live stream,
-                    signed self-update, network check, statistics, admin page protection. Pinned in platformio.ini
-web/                admin page (gzipped into include/web_assets.h at build)
+                    signed self-update, network check, statistics, common settings, captive portal, admin
+                    page. Pinned in platformio.ini
+web/product.js      our part of the admin page (gzipped into include/web_assets.h at build)
 include/fonts_*.h   Antonio + Barlow as 4-bit glyph tables (tools/make_fonts.py)
 ```
 

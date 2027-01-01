@@ -29,6 +29,7 @@
 #include "screen.h"
 #include "input.h"
 #include "portal.h"
+#include "admin.h"
 #include "shl.h"
 #include "updater.h"
 #include "netcheck.h"
@@ -617,26 +618,6 @@ static void serviceOta() {
 }
 
 // ── shared code (lovglod-core) ──────────────────────────────────────────────
-class SettingsOtaStore : public LovGlodCore::OtaStore {
-public:
-    bool    beta() const override                       { return settings.otaBeta; }
-    bool    blocked(const String &version) const override { return settings.otaBlocked(version); }
-    uint8_t failures() const override                   { return settings.otaBadCount; }
-    void    noteFailure(const String &version) override { settings.noteOtaFailure(version); }
-    void    notePending(const String &version) override { settings.noteOtaPending(version); }
-    void    clearFailures() override                    { settings.clearOtaFailures(); }
-};
-
-class SettingsStatsStore : public LovGlodCore::StatsStore {
-public:
-    bool     basic() const override         { return settings.statsBasic; }
-    bool     extended() const override      { return settings.statsExtended; }
-    String   id() const override            { return settings.deviceId; }
-    String   name() const override          { return settings.name; }
-    uint32_t boots() const override         { return settings.bootCount; }
-    uint32_t abnormalBoots() const override { return settings.abnormalBoots; }
-};
-
 // What only a Hejaklack has; the rest of the report is the same as LövGlöd's.
 static void statsFields(JsonObject r) {
     r["board"]     = BOARD_NAME;
@@ -649,9 +630,10 @@ static void statsFields(JsonObject r) {
 }
 
 static void beginCore() {
-    static SettingsOtaStore store;
-    static SettingsStatsStore stats;
     LovGlodCore::Product p = {};
+    p.title        = "Hejaklack";
+    p.hostname     = DEVICE_HOSTNAME;
+    p.apPrefix     = AP_SSID_PREFIX;
     p.userAgent    = USER_AGENT;
     p.version      = FW_VERSION;
     p.otaPublicKey = OTA_PUBLIC_KEY_PEM;
@@ -663,7 +645,8 @@ static void beginCore() {
     LovGlodCore::Hooks h = {};
     h.otaProgress = onOtaProgress;
     h.statsFields = statsFields;
-    LovGlodCore::begin(p, h, store, Serial, &stats);
+    LovGlodCore::begin(p, h, settings, Serial);
+    Admin::begin();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -731,7 +714,7 @@ void loop() {
                 break;
             }
             serviceTimeSync();
-            if (Portal::pushPending()) applyPush(Portal::takePush());
+            if (Admin::pushPending()) applyPush(Admin::takePush());
             {
                 // Test mode ran out: forget the pushed match, or its score
                 // would be diffed against SHL's and fire goals that never were.

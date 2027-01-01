@@ -55,7 +55,6 @@
 #endif
 #define OTA_CHECK_MS       (12UL * 60 * 60 * 1000)
 #define OTA_CHECK_BETA_MS  (3UL * 60 * 60 * 1000)
-#define OTA_MAX_FAILURES   3
 // A freshly installed image is on trial until WiFi has been up and it has run
 // this long. If it never gets there it reboots so the bootloader can roll back.
 #define OTA_VALIDATE_AFTER_MS    (3UL * 60 * 1000)
@@ -70,7 +69,6 @@
 
 // ── Network ─────────────────────────────────────────────────────────────────
 #define AP_SSID_PREFIX          "Hejaklack-Setup"
-#define AP_PASSWORD             ""      // open network, simplest for a captive portal
 #define WIFI_CONNECT_TIMEOUT_MS 25000
 #define PORTAL_RETRY_MS         (5UL * 60 * 1000)
 #define TZ_STOCKHOLM            "CET-1CEST,M3.5.0,M10.5.0/3"
