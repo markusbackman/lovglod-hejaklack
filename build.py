@@ -34,6 +34,7 @@ BAMBU_SETTINGS = HERE / "bambu_x2d_settings.json"
 #   usb:     "top" (90-degree plug, cable back into the neck channel) or "bottom"
 #            (straight plug pointing down, in a pocket under the display)
 #   usb_y:   USB-C receptacle centre, mm behind the glass front (bottom only)
+#   shoulder: board outline below the circle, (+-x, z) from centre (bottom only)
 DISPLAYS = {
     # 1.28" IPS 240x240, GC9A01, no touch. 1.55x: the visor (27.4 u tall) still frames the
     # 35.6 mm screen and the USB plug fits under the helmet top; 1.4x breaks the helmet.
@@ -44,13 +45,23 @@ DISPLAYS = {
     # module Ø39.36 (black border), VA Ø37.36, PCB Ø39.18; LCD flex tab x -9.8..9.8 down to
     # 23.12 from centre; USB-C centred, mouth 23.0 from centre, 4.7-8.8 behind the front;
     # header pins 11.06 deep. The window is the viewing area, Ø37.36; the lip rests ~1 mm on
-    # the black border.
+    # the black border. Below the circle the LCD and PCB are not round: they run in sloped
+    # shoulders down to the tab. A round slot catches those and holds the display ~3 mm too high.
+    # (17.05, -12.95) is the side button at (16.5, -12.6) plus ~0.6 mm, so the slot never presses it.
+    # The slope the display rests on runs from (13.82, -15.89) to (9.79, -20.35); the last
+    # point is the corner below it, 0.25 mm low so it stays clear.
     "lcd146": dict(name="Waveshare ESP32-S3-Touch-LCD-1.46B (no cover glass)", scale=1.7, slot_d=39.36,
                    tab_r=23.12, tab_w=19.6, glass_d=39.36, active_d=37.36, window_d=37.36, depth=11.1,
-                   usb="bottom", usb_y=6.75),
+                   usb="bottom", usb_y=6.75,
+                   shoulder=[(19.68, -0.64), (19.42, -3.82), (18.91, -6.31), (18.13, -8.74),
+                             (17.05, -12.95), (13.82, -15.89), (11.85, -18.16), (9.79, -20.35),
+                             (8.1, -22.1)]),
 }
 
 FIT = 0.3               # radial clearance board -> slot
+FLEX_W, FLEX_ROOM = 15.2, 0.8   # usb="bottom": room under the LCD flex (14.04 wide), so that the
+                        # shoulders carry the display and not the flex. Only this wide: the
+                        # neck is thin in front, and the full tab width left 0.65 mm of wall
 DEPTH_FIT = 0.6         # front/back play in slot (0.5 mm foam takes it up)
 LIP = 1.6               # lip thickness in front of the glass
 PLUG_H = 9.0            # 90-degree USB-C plug body above the receptacle mouth (usb="top")
@@ -80,7 +91,7 @@ def use_display(key):
     """Set the module-level geometry for one display."""
     global DISPLAY, OUT, SCALE, TAB_R, TAB_W, GLASS_D, ACTIVE_D, DISPLAY_DEPTH, WINDOW_D
     global CX, CZ, FACE_Y, VISOR_A, VISOR_B, CAP_Z, SLOT_FRONT, SLOT_BACK, SLOT_R, CAP_FRONT_Y
-    global CHANNEL_Y, PLUG, CHANNEL_PTS, PORT, PORT_Y, MAGNETS, PINS, USB_BOTTOM, PLUG_Y
+    global REST, CHANNEL_Y, PLUG, CHANNEL_PTS, PORT, PORT_Y, MAGNETS, PINS, USB_BOTTOM, PLUG_Y
     d = DISPLAY = DISPLAYS[key]
     OUT = HERE / "build" / key
     SCALE = d["scale"]
@@ -98,6 +109,12 @@ def use_display(key):
     CAP_FRONT_Y = SLOT_FRONT                # cap seam front plane: lip and brow stay on the figure
 
     USB_BOTTOM = d["usb"] == "bottom"
+    # How far below the slot centre the display comes to rest: FIT in a round slot, more on the
+    # sloped shoulders, which are FIT away measured square to the slope.
+    REST = FIT
+    if USB_BOTTOM:
+        (x0, z0), (x1, z1) = d["shoulder"][5], d["shoulder"][7]
+        REST = FIT * np.hypot(x0 - x1, z0 - z1) / (x0 - x1)
     if USB_BOTTOM:
         # straight plug pointing down from the USB mouth; the channel starts at its end and
         # runs back to the back port
@@ -282,14 +299,16 @@ def build_one():
     tool("cap_seam", cap_region, None)
 
     visor = tool("visor", ellipse_y(CX, CZ, VISOR_A, VISOR_B, -120, FACE_Y), BLACK)
-    # The display settles to the bottom of the round slot (FIT larger than it): centred sideways,
-    # FIT low. The window sits on that resting position, not on the slot centre.
-    window = tool("window", cyl_y(CX, CZ - FIT, WINDOW_D / 2, FACE_Y - 2, SLOT_FRONT + 0.01), BLACK)
-    slot = tool("slot", m3d.Manifold.batch_hull([cyl_y(CX, CZ, SLOT_R, SLOT_FRONT, SLOT_BACK),
-                                                 cyl_y(CX, CAP_Z + 5, SLOT_R, SLOT_FRONT, SLOT_BACK)]), None)
+    # The display settles to the bottom of the slot (FIT larger than it): centred sideways,
+    # REST low. The window sits on that resting position, not on the slot centre.
+    window = tool("window", cyl_y(CX, CZ - REST, WINDOW_D / 2, FACE_Y - 2, SLOT_FRONT + 0.01), BLACK)
+    slot = tool("slot", m3d.Manifold.batch_hull(
+        [cyl_y(CX, CZ, SLOT_R, SLOT_FRONT, SLOT_BACK), cyl_y(CX, CAP_Z + 5, SLOT_R, SLOT_FRONT, SLOT_BACK)]
+        + [cyl_y(CX + side * x, CZ + z, FIT, SLOT_FRONT, SLOT_BACK)
+           for x, z in DISPLAY.get("shoulder", []) for side in (-1, 1)]), None)
     if USB_BOTTOM:
-        # tab below the circle, then the plug pocket straight under it
-        tab = box(CX - TAB_W / 2 - FIT, CX + TAB_W / 2 + FIT, SLOT_FRONT, SLOT_BACK, CZ - TAB_R - FIT, CZ)
+        # flex below the shoulders, then the plug pocket straight under it
+        tab = box(CX - FLEX_W / 2, CX + FLEX_W / 2, SLOT_FRONT, SLOT_BACK, CZ - TAB_R - FLEX_ROOM, CZ)
         sp = STRAIGHT_PLUG
         pocket = plug_box(PLUG["z1"] - PLUG["z0"]).rotate([90, 0, 0])   # length along z
         pocket = pocket.translate([CX, PLUG_Y + sp["back"], (PLUG["z0"] + PLUG["z1"]) / 2])
