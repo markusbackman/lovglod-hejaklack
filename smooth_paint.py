@@ -173,9 +173,198 @@ def clean_paint(V, T, labels, black, white, small=0.8, big=1.5, thin_mm=3.0, wid
     v = np.flatnonzero(~np.isnan(white_mm))
     bw, share = X[v, black] + X[v, white], np.clip(0.5 + white_mm[v] / 6, 0, 1)
     X[v, white], X[v, black] = bw * share, bw * (1 - share)
+    redraw_sleeves_and_ears(V, T, X, green=0, yellow=1, white=white, log=log)
+    straighten_borders(V, T, X, log=log)
     V2, T2, L2 = split_along_borders(V, T, X)
+    L2 = absorb_islands(T2, face_areas(V2, T2), L2, 4.0)
     log(f"paint: {len(T2) - len(T)} triangles added along colour borders")
     return V2, T2, L2
+
+
+# --- borders drawn from fitted curves ------------------------------------------
+# All positions are mm at 1.7x (the scale clean_paint runs at). X holds a score per vertex and
+# colour; the borders are cut where the two best scores are equal.
+
+# Sleeve stripes: a point on the yellow/white border plane's axis, the axis (towards yellow), the
+# mean radius.
+# all_round: paint the whole circle; otherwise only the angles where the stripes show now.
+SLEEVES = [dict(c=(88.75, -54.31, 63.81), n=(0.66, -0.169, 0.732), r=8.7, all_round=True),
+           dict(c=(17.82, -56.96, 42.83), n=(0.426, 0.533, 0.731), r=9.35, all_round=False)]
+# Ear pads: side (+x / -x), centre of the yellow ring (y, z) and its mean radius. The free one
+# first: the other ring is partly behind the waving arm and borrows its shape.
+EARS = [dict(side=-1, c=(-45.23, 82.64), r=12.35), dict(side=1, c=(-45.23, 82.64), r=12.35)]
+EAR_RING = 1.2          # width of the ring: the raised bead
+# Yellow left-overs under the ear pads (centre, radius): painted green
+EAR_SPOTS = [((17.0, -54.1, 70.1), 7.0), ((83.0, -52.0, 69.5), 8.0)]
+
+
+def border_points(V, T, X, a, b):
+    """Points on the border between colours a and b."""
+    V2, T2, L2 = split_along_borders(V, T, X)
+    at = np.zeros((len(V2), X.shape[1]), bool)
+    at[T2.ravel(), np.repeat(L2, 3)] = True
+    return V2[at[:, a] & at[:, b]]
+
+
+def vertex_normals(V, T):
+    N, fn = np.zeros_like(V), np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]])
+    for i in range(3):
+        np.add.at(N, T[:, i], fn)
+    return N / (np.linalg.norm(N, axis=1)[:, None] + 1e-12)
+
+
+def fourier(angle, order):
+    k = np.arange(1, order + 1)
+    return np.c_[np.ones(len(angle)), np.cos(np.outer(angle, k)), np.sin(np.outer(angle, k))]
+
+
+def robust_fit(A, y, keep=0.3, rounds=8):
+    """Least squares that drops points further than `keep` from the curve."""
+    ok = np.abs(y - np.median(y)) < 4 * keep
+    for _ in range(rounds):
+        c = np.linalg.lstsq(A[ok], y[ok], rcond=None)[0]
+        ok = np.abs(A @ c - y) < keep
+    return c
+
+
+def redraw_sleeves_and_ears(V, T, X, green, yellow, white, log=print):
+    """Meshy's paint leaks here: yellow runs past the raised stripe on the waving arm, the ear
+    rings change width, and a yellow patch sits under each ear pad. These borders are redrawn
+    from smooth curves fitted to the parts that are right."""
+    arms = np.zeros(len(V), bool)
+    N = vertex_normals(V, T)
+    yw, gy, gw = (border_points(V, T, X, a, b) for a, b in ((yellow, white), (green, yellow), (green, white)))
+    for i, s in enumerate(SLEEVES):
+        c, n = np.array(s["c"]), np.array(s["n"]) / np.linalg.norm(s["n"])
+        e1 = np.cross(n, [0, 0, 1]); e1 /= np.linalg.norm(e1); e2 = np.cross(n, e1)
+
+        def polar(P):
+            q = P - c
+            u, w = q @ e1, q @ e2
+            return q @ n, np.arctan2(w, u), np.hypot(u, w)
+
+        def near(P, lo, hi):
+            t, a, rad = polar(P)
+            k = (rad < s["r"] + 1.3) & (rad > s["r"] - 2) & (t > lo) & (t < hi)
+            return t[k], a[k], rad[k]
+
+        t0, a0, r0 = near(yw, -0.6, 0.6)
+        mid = robust_fit(fourier(a0, 2), t0)
+        t1, a1, r1 = near(gw, -4.5, -2.3)
+        low = robust_fit(fourier(a1, 1), t1)
+        t2, a2, r2 = near(gy, 2.0, 4.6)
+        ok = np.abs(t2 + fourier(a2, 1) @ low) < 0.7          # the stripes are equally wide
+        top = robust_fit(fourier(a2[ok], 1), t2[ok])
+        rad_fit = robust_fit(fourier(np.r_[a0, a1, a2], 2), np.r_[r0, r1, r2], keep=0.9)
+
+        t, a, rad = polar(V)
+        d = rad - fourier(a, 2) @ rad_fit
+        # the arm's own surface faces away from its axis; what it leans against faces the arm
+        outward = (N @ e1) * np.cos(a) + (N @ e2) * np.sin(a) > 0.15
+        v = np.flatnonzero((np.abs(t) < 8.5) & (d < 0.6) & (d > -3.0) & outward)
+        seen = np.histogram(a0, bins=72, range=(-np.pi, np.pi))[0] > 0
+        v = v[s["all_round"] | seen[np.clip(((a[v] + np.pi) / (2 * np.pi) * 72).astype(int), 0, 71)]]
+        m, l, h = fourier(a[v], 2) @ mid, fourier(a[v], 1) @ low, fourier(a[v], 1) @ top
+        X[v] = -10.0
+        X[v, yellow] = np.minimum(t[v] - m, h - t[v]) / 6
+        X[v, white] = np.minimum(t[v] - l, m - t[v]) / 6
+        X[v, green] = np.maximum(l - t[v], t[v] - h) / 6
+        X[v] += 0.5
+        arms[v] = True
+        arms |= (np.abs(t) < 14) & (d < 0.6) & outward
+        log(f"paint: sleeve {i}: {len(v)} vertices, yellow {(h - m).mean():.2f} mm, white {(m - l).mean():.2f} mm wide")
+
+    for c, r in EAR_SPOTS:
+        v = (np.linalg.norm(V - c, axis=1) < r) & (V[:, 2] > 64.5) & (X.argmax(1) == yellow) & ~arms
+        X[v, green], X[v, yellow] = X[v, yellow], X[v, green]
+
+    shape = None
+    for e in EARS:
+        side = (V[:, 0] - 49.4) * e["side"]
+        a, R = np.arctan2(V[:, 2] - e["c"][1], V[:, 1] - e["c"][0]), np.hypot(V[:, 1] - e["c"][0], V[:, 2] - e["c"][1])
+        y = np.flatnonzero((X.argmax(1) == yellow) & (np.abs(R - e["r"]) < 2.2) & (side > 37.5) & (side < 42.5))
+        bins = ((a[y] + np.pi) / (2 * np.pi) * 90).astype(int) % 90
+        ang, mid, x = [], [], []
+        for b in np.unique(bins):
+            q = R[y[bins == b]]
+            if len(q) >= 5:
+                ang.append((b + 0.5) / 90 * 2 * np.pi - np.pi)
+                mid.append((np.percentile(q, 3) + np.percentile(q, 97)) / 2)
+                x.append(np.median(side[y[bins == b]]))
+        ang = np.array(ang)
+        if shape is None:
+            shape = robust_fit(fourier(ang, 4), np.array(mid), keep=0.35)
+            c_mid = shape
+        else:                                              # same shape, moved and scaled to fit
+            c_mid = shape.copy()
+            k = robust_fit(fourier(ang, 1), np.array(mid) - fourier(ang, 4) @ shape, keep=0.3)
+            c_mid[[0, 1, 5]] += k
+        c_x = robust_fit(fourier(ang, 3), np.array(x), keep=0.5)
+        off = R - fourier(a, 4) @ c_mid
+        seen = np.zeros(90, bool); seen[np.unique(bins)] = True
+        seen |= np.roll(seen, 1) | np.roll(seen, -1)
+        v = np.flatnonzero((np.abs(off) < 4) & (np.abs(side - fourier(a, 3) @ c_x) < 1.5) & ~arms
+                           & seen[((a + np.pi) / (2 * np.pi) * 90).astype(int) % 90] & (X.argmax(1) != white))
+        f = (EAR_RING / 2 - np.abs(off[v])) / 6
+        X[v] = -10.0
+        X[v, yellow], X[v, green] = 0.5 + f, 0.5 - f
+        log(f"paint: ear ring: {len(v)} vertices, {seen.sum() * 4} degrees")
+
+
+def straighten_borders(V, T, X, reach=2.0, window=6.0, log=print):
+    """Irons the last waves out of the yellow/green borders (scarf, helmet stripe, waist). Each
+    vertex near one is measured against a parabola fitted to the border within `window` mm.
+    Corners and ends, where a parabola doesn't fit, are left alone."""
+    from scipy.spatial import cKDTree
+    Vs = smooth_geometry(V, T, 2.0)
+    N = vertex_normals(Vs, T)
+    B = border_points(V, T, X, 0, 1)
+    tree, vt = cKDTree(B), cKDTree(V)
+    done = np.zeros(len(V), bool)
+    for s in SLEEVES:
+        done |= np.linalg.norm(V - s["c"], axis=1) < 12
+    for e in EARS:
+        done |= ((V[:, 0] - 49.4) * e["side"] > 36) & (np.abs(np.hypot(V[:, 1] - e["c"][0], V[:, 2] - e["c"][1]) - e["r"]) < 4)
+    dist = tree.query(V)[0]
+    todo = np.flatnonzero((dist < reach) & ~done & (X[:, 0] + X[:, 1] > 0.8))
+    score = X[:, 1] - X[:, 0]
+    new = {}
+    for v, nb in zip(todo, tree.query_ball_point(V[todo], window)):
+        P = B[nb] - V[v]
+        n = N[v]
+        P = P - np.outer(P @ n, n)
+        w = np.exp(-0.5 * (np.linalg.norm(B[nb] - V[v], axis=1) / (window / 2)) ** 2)
+        c = np.average(P, 0, weights=w)
+        q = (P - c) * w[:, None] ** 0.5
+        u = np.linalg.svd(q, full_matrices=False)[2][0] if len(nb) >= 12 else None
+        if u is None:
+            continue
+        x = np.cross(n, u)
+        a, h = P @ u, P @ x
+        if a.min() > -3.5 or a.max() < 3.5:
+            continue                                   # an end
+        A = np.c_[np.ones(len(a)), a, a * a]
+        W = w[:, None] ** 0.5
+        k = np.linalg.lstsq(A * W, h * W[:, 0], rcond=None)[0]
+        if np.sqrt(np.average((A @ k - h) ** 2, weights=w)) > 0.3:
+            continue                                   # a corner, or two borders
+        g = vt.query_ball_point(V[v], 2.5)
+        D = V[g] - V[v]
+        ga, gh = D @ u, D @ x
+        sgn = np.sign(np.sum((gh - (k[0] + k[1] * ga + k[2] * ga * ga)) * score[g]))
+        f = -k[0] * sgn
+        if f * score[v] < 0 and tree.query(V[v])[0] > 0.5:
+            continue                                   # waves are small; this is another border
+        new[v] = f
+    # fade between straightened and untouched stretches, so the border doesn't jump there
+    got = np.array([v in new for v in todo])
+    near = cKDTree(V[todo])
+    for v, nb in zip(todo[got], near.query_ball_point(V[todo[got]], 2.0)):
+        w = np.clip(2 * got[nb].mean() - 1, 0, 1)
+        total, old = X[v, 0] + X[v, 1], X[v, 1] - X[v, 0]
+        diff = w * np.clip(new[v] / 3, -1, 1) * total + (1 - w) * old
+        X[v, 1], X[v, 0] = (total + diff) / 2, (total - diff) / 2
+    log(f"paint: {len(new)} of {len(todo)} vertices along yellow/green borders straightened")
 
 
 def split_along_borders(V, T, X):

@@ -27,3 +27,7 @@ node_modules/
 # >100MB, over the GitHub file limit
 Meshy_AI_Cheerful Astro Fan_1791102930_texture.stl
 Meshy_AI_Cheerful Astro Fan_1791102930_texture copy.stl
+
+# Product video: read from the 3MF, and the rendered result
+tools/produktfilm/tillgangar/*.bin
+tools/produktfilm/ut/

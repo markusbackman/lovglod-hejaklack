@@ -1,4 +1,22 @@
-# Björklöven astro fan with a round display face
+# Björklöven Hejaklack
+
+A 3D-printed IF Björklöven fan for your desk. Its face is a round ESP32-S3 display that follows
+the games live from SHL: it cheers, worries, celebrates goals, and sleeps at night.
+
+<img src="references/reference_2.png" alt="Concept image of the figure: a green and gold hockey fan waving, with a smiling face in the visor" width="420">
+
+*Concept image. The printed figure is built from the model in this repository.*
+
+A fan project, not affiliated with or endorsed by IF Björklöven.
+
+## Make your own
+
+1. Get the parts under [Parts](#parts).
+2. Build the print files with `build.py` (below) and print them: [Assembly](#assembly).
+3. Put the firmware on the display over USB: [firmware/README.md](firmware/README.md).
+4. Join the WiFi `Hejaklack-Setup-XXXX` with your phone and pick your network.
+
+## The figure
 
 The Meshy figure (`Meshy_AI_Cheerful Astro Fan.3mf`, with Bambu paint) with a round Waveshare
 ESP32-S3 display as the face. `build.py` builds one version per display:
@@ -6,14 +24,14 @@ ESP32-S3 display as the face. `build.py` builds one version per display:
 | Version | Display | Scale | Figure size |
 |---|---|---|---|
 | `build/lcd128/` | ESP32-S3-LCD-1.28: 1.28" IPS 240×240, GC9A01, no touch, Ø35.6 screen | 1.55× | 98 × 84 × 110 mm |
-| `build/lcd146/` | ESP32-S3-Touch-LCD-1.46B: 1.46" IPS 412×412, touch, no cover glass, Ø39.4 LCD | 1.7× | 107 × 92 × 121 mm |
+| `build/lcd146/` | ESP32-S3-Touch-LCD-1.46B: 1.46" IPS 412×412, touch, no cover glass, Ø39.4 LCD | 1.45× | 91 × 78 × 104 mm |
 
 ```
 .venv/bin/python build.py            # all versions
 .venv/bin/python build.py lcd146     # one version
 ```
 
-(Python packages: numpy, scipy, trimesh, manifold3d, pyamg; gmsh to read the Waveshare STEP.)
+(Python packages: numpy, scipy, trimesh, manifold3d, pyamg.)
 
 The 3MF gets its print settings from `bambu_x2d_settings.json`: the full Bambu Studio 2.09 project
 settings for the X2D 0.4 nozzle, 0.20mm Standard, 4× Bambu PLA Basic in the paint colours (green,
@@ -29,8 +47,8 @@ Each version folder has:
 | `face_fit_test.stl` | Only the face: lip + display slot. Print it first and drop the display in |
 | `renders/` | Front/back/side/exploded views and a labelled cutaway |
 
-`references/` holds the colour reference images, Waveshare drawings and STEP files, and
-`display_notes.md` with all display dimensions.
+`references/` holds the colour reference images and `display_notes.md`, with all display dimensions
+and links to Waveshare's own drawings and STEP files.
 
 ## Software
 
@@ -38,17 +56,20 @@ Each version folder has:
 |---|---|
 | `face/` | Browser simulator for the face: every mood, match event and sensor reaction, five colour themes (`face/index.html`, `face/gallery.html`) |
 | `firmware/` | ESP32-S3 firmware for both displays: SHL live data, the face, touch and motion, captive portal, admin page, signed OTA. See `firmware/README.md` |
+| `tools/produktfilm/` | The product video, rendered from the figure and the face, in widescreen and vertical. See its README |
 | `.github/workflows/` | CI builds both boards and renders the faces; tagging `v*` publishes a signed release |
 | `agent-character/astrofan/` | The figure as an Agent Buddy character pack (`build/astrofan.acpk`), rendered from the painted model. See its README |
 
 ## How it works
 
-- The visor dome is cut flat. A 1.6 mm black lip with a round window holds the display glass
+- The visor dome is cut flat. A 1.6 mm lip with a round window holds the display glass
   from the front: Ø33.4 window over the 1.28's Ø32.4 lit area, Ø37.36 window over the 1.46B's
   Ø37.36 viewing area (the lip rests about 1 mm on the LCD's black border, Ø39.36).
+  The lip is green with a yellow ring around the window (`ring`), like the ear rings. The 1.46B's
+  figure is scaled so that window and ring take the full height of the oval visor opening.
   The display settles to the bottom of its slot (0.3 mm larger than it): that centres it
   sideways and leaves it slightly low (1.28: 0.3 mm, 1.46B: 0.45 mm on its sloped shoulders), so
-  the window is centred that much below the slot centre, on the display's resting position.
+  the slot centre is that much above the window, which is centred in the visor.
 - The display drops into a vertical slot from the top, sized to the widest part (1.28: the
   Ø36.5 PCB, 8.5 deep; 1.46B: the Ø39.36 LCD, 11.7 deep for the pin header on the back).
   The 1.46B isn't round at the bottom: its LCD and PCB slope down to the USB-C edge, and the slot
@@ -83,11 +104,17 @@ Meshy's paint has noisy borders (it's baked from a texture). The build cleans it
 - All other borders are blurred about 1.5 mm along the surface, and each triangle takes the
   strongest colour. Features under 3 mm wide (the ear rings) come from a 0.8 mm blur instead,
   so they survive. Specks under 4 mm² are absorbed.
+- **Sleeve stripes and ear rings** are redrawn from smooth curves fitted to the parts of the paint
+  that are right (`redraw_sleeves_and_ears`): Meshy's yellow runs past the raised stripe on the
+  waving arm, and the rings vary in width. The rings are 1.2 mm wide, the width of the raised bead.
+  A leftover yellow patch under each ear pad is painted green (`EAR_SPOTS`; empty it to get them back).
+- The yellow/green borders on the scarf, helmet stripe and waist are straightened
+  (`straighten_borders`), except at corners and ends.
 - Triangles on a colour border are **split along a smooth border line**, so borders are
   curves instead of triangle staircases. The mesh stays watertight (about 75k extra triangles).
 
 The result is cached as `build/paint_<hash>.npz` and redone only when the source 3MF or
-`smooth_paint.py` changes (about 1 minute). Close-ups: `build/lcd128/renders/paint_closeups.png`.
+`smooth_paint.py` changes (a few minutes). Close-ups: `build/lcd128/renders/paint_closeups.png`.
 
 ## Parts
 
@@ -131,6 +158,15 @@ Meshy model units and follow `SCALE`; hardware sizes are absolute mm. The paint 
 runs at 1.7× (its numbers are tuned there) and is rescaled afterwards. The build prints a wall check
 showing the thinnest wall from each cut to the outside. Keep every value above about 1 mm.
 
+## Licence
+
+Code is [MIT](LICENSE). The 3D models and images are [CC BY-SA 4.0](LICENSES/CC-BY-SA-4.0.txt), and
+the base figure was created with [Meshy](https://www.meshy.ai/) (CC BY 4.0). Fonts and display
+drivers have their own licences: see [LICENSES](LICENSES/README.md).
+
+IF Björklöven's name, crest and other trademarks are not covered by any of these licences. They
+belong to IF Björklöven.
+
 ## History
 
 - 2026-10-04: first version for the Touch-AMOLED-1.43 (Ø46 glass) at 1.7×.
@@ -149,9 +185,17 @@ showing the thinnest wall from each cut to the outside. Keep every value above a
 - 2027-01-01: after a first print: smooth shoe borders, a level base top (`base_top()`; Meshy's was
   a ridged dome, 0.8 mm higher in the middle), and the cap on its own plate with layers going from
   0.2 to 0.08 mm towards the top (`cap_layers()`), against rings on the helmet.
+- 2027-01-01: sleeve stripes and ear rings redrawn from fitted curves, scarf and helmet stripe
+  borders straightened, yellow patches under the ears painted green.
+- 2027-01-01: the visor around the window is green with a yellow ring instead of black.
+- 2027-01-01: lcd146 went from 1.7× to 1.45×, so the round screen fills the height of the visor. The
+  flat face is 1.3 mm further back (`face_y`), which keeps about 1.2 mm of wall at the front of the
+  neck.
 
 ## Don't
 
+- Don't paint the visor around the window black again: the face has a black background too, so the
+  two together look like one large black area with a small face in it.
 - Don't put the cap back on the figure's plate while it has its own layer heights: the prime tower
   needs the same layer heights for everything on a plate.
 - Don't smooth the faint dimples on the helmet top by blurring the vertices: it was tried, and
@@ -174,7 +218,8 @@ showing the thinnest wall from each cut to the outside. Keep every value above a
   multigrid solver (pyamg); otherwise the solve stalls at about 0.3% error and tiny input
   differences repaint the shoes differently.
 - Don't use plane fits to straighten bands: the resting arm's sleeve touches the waist band,
-  and the planes put spikes into it.
+  and the planes put spikes into it. `redraw_sleeves_and_ears` avoids that by only painting
+  surface that faces away from the arm's axis; keep that test, or the stripes land on the ear pad.
 - Don't run a 3D voxel majority filter on the shoes: it eats the narrow heel rim.
 - Don't scale the 1.28 version below about 1.55×: at 1.4× the screen fills the visor, but the
   USB plug above the tab breaks through the top of the helmet.
@@ -183,7 +228,9 @@ showing the thinnest wall from each cut to the outside. Keep every value above a
 - Don't take the display out through the back of the head: its lower edge is
   below the back of the head, so the cut would have to go through the scarf.
 - Don't put the 1.28's USB-C at the bottom: at 1.55× the neck is too thin for the plug pocket.
-  (The 1.46B at 1.7× does have it at the bottom, with 1.9 mm of wall at the front of the neck.)
+  (The 1.46B at 1.45× does have it at the bottom, with about 1.2 mm of wall at the front.)
+- Don't scale the 1.46B version below 1.45×: at 1.38× the slot and the plug pocket break through the
+  front of the neck and body, and there is no room left for the yellow ring.
 - Don't route the 1.46B cable out of the waist port or horizontally through the base: the
   port is only ~10 mm below the plug's end, and a horizontal run through the 15 mm base breaks out
   just in front of or just behind the narrow bottom of the body.
