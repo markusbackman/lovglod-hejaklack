@@ -42,7 +42,7 @@ cd agent-character/astrofan
 Then, in the Agent Buddy checkout:
 
 ```bash
-npm run character ../björklöven-hejaklack/agent-character/astrofan/build/astrofan.acpk
+npm run character ../lovglod-hejaklack/agent-character/astrofan/build/astrofan.acpk
 ```
 
 Or open `npm run settings`, go to **Characters**, and use **Add character pack**.

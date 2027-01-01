@@ -45,7 +45,7 @@
 //   "owner/repo"               → GitHub Releases (firmware.bin + firmware.json)
 //   "https://…/firmware.json"  → own manifest on any web server
 // Everything is fetched anonymously, so the source must be public.
-#define OTA_DEFAULT_SOURCE "markusbackman/bjorkloven-hejaklack"
+#define OTA_DEFAULT_SOURCE "markusbackman/lovglod-hejaklack"
 // One release carries a binary per board; the device picks its own.
 #if defined(BOARD_LCD128)
 #define OTA_ASSET_NAME    "firmware-lcd128.bin"

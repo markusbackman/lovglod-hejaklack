@@ -17,7 +17,9 @@ bool Settings::loadOwn(Preferences &p) {
     brightness = constrain(brightness, 5, 100);
     if (sleepFrom > 23) sleepFrom = SLEEP_FROM_DEFAULT;
     if (sleepTo > 23) sleepTo = SLEEP_TO_DEFAULT;
-    if (otaSource == "markusbackman/hejaklack") otaSource = OTA_DEFAULT_SOURCE;   // old default, wrong name
+    // Older defaults: a wrong name, and the name before the repository was renamed.
+    if (otaSource == "markusbackman/hejaklack" || otaSource == "markusbackman/bjorkloven-hejaklack")
+        otaSource = OTA_DEFAULT_SOURCE;
     return false;
 }
 

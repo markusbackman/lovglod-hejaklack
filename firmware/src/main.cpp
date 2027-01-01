@@ -13,7 +13,7 @@
 //                  signed self-update from GitHub Releases
 //
 //  Data: SHL's public API + the live SSE stream, same as LövGlöd
-//  (../björklöven-esp32). The face itself is a port of ../face/js/face.js.
+//  (github.com/markusbackman/lovglod). The face itself is a port of ../face/js/face.js.
 // ─────────────────────────────────────────────────────────────────────────────
 #include <Arduino.h>
 #include <WiFi.h>
