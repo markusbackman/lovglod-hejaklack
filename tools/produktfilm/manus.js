@@ -2,7 +2,7 @@
 // (lovglod/tools/produktfilm/manus.py): 46 s, dropet i Lone Skate Glide på 24,6 s.
 //
 // Koordinater i mm: x åt höger sett framifrån, y in i bilden, z upp. Origo mitt i
-// foten. Skärmens mitt ligger på (0, -21, 84.7), hjälmens topp på z = 127.5.
+// foten. Skärmens mitt ligger på (0, -19, 85), hjälmens topp på z = 127.5.
 export const FPS = 30;
 export const LANGD_S = 46;
 export const MUSIK = { start_s: 98.9 - 24.6, tona_ut_s: 3.0 };
@@ -40,7 +40,7 @@ export const ANSIKTE = [
 // ── Kamerorna ────────────────────────────────────────────────────────────────
 // fran/till = [kamerans plats, punkten den tittar på]. skift som Blenders shift_x:
 // −0,20 lägger figuren i högra tredjedelen så att texten får plats.
-const MITT = [0, 0, 62], SKARMEN = [0, -21, 84.7];
+const MITT = [0, 0, 62], SKARMEN = [0, -19, 85];
 export const TAGNINGAR = [
     { namn: 'vakna', start: 0, lins: 100, bland: 11, fran: [[34,-262,92], SKARMEN], till: [[20,-222,89], SKARMEN] },
     { namn: 'kantglid', start: 2.6, lins: 85, bland: 13, fran: [[190,-150,86], [26,-10,88]], till: [[172,-176,118], [22,-10,98]] },
@@ -50,13 +50,13 @@ export const TAGNINGAR = [
     { namn: 'trekvart', start: 16.6, lins: 85, bland: 8, skift: -.20, fran: [[330,-520,100], MITT], till: [[190,-610,88], MITT] },
     { namn: 'uppbyggnad', start: 20.6, lins: 70, bland: 8, skift: -.20, fran: [[150,-500,46], [0,0,62]], till: [[105,-345,66], [0,-10,74]] },
     { namn: 'mal', start: 24.2, lins: 70, bland: 8, fran: [[0,-570,64], [0,0,64]], till: [[0,-548,64], [0,0,64]] },
-    { namn: 'inklipp_skarm', start: 27.1, lins: 100, bland: 11, fran: [[-46,-235,98], SKARMEN], till: [[-40,-230,97], SKARMEN] },
+    { namn: 'inklipp_skarm', start: 27.1, lins: 100, bland: 11, fran: [[-53,-274,98], SKARMEN], till: [[-46,-268,97], SKARMEN] },
     { namn: 'inklipp_golv', start: 27.6, lins: 50, bland: 8, fran: [[-100,-235,9], [0,-10,52]], till: [[-92,-240,9], [0,-10,52]] },
     { namn: 'inklipp_sida', start: 28.1, lins: 85, bland: 8, fran: [[250,-240,92], [8,-10,78]], till: [[246,-250,91], [8,-10,78]] },
     { namn: 'dans_front', start: 28.6, lins: 60, bland: 8, skift: -.20, fran: [[95,-440,76], [0,0,65]], till: [[88,-422,76], [0,0,65]] },
     { namn: 'dans_hog', start: 32.6, lins: 60, bland: 8, skift: -.24, fran: [[140,-400,235], [0,0,62]], till: [[105,-415,225], [0,0,62]] },
     { namn: 'spegling', start: 36.6, lins: 50, bland: 8, fran: [[-75,-300,9], [0,0,52]], till: [[-35,-310,9], [0,0,53]] },
-    { namn: 'guldet', start: 38.6, lins: 100, bland: 11, fran: [[-95,-335,92], [0,-21,82]], till: [[-34,-232,88], SKARMEN] },
+    { namn: 'guldet', start: 38.6, lins: 100, bland: 11, fran: [[-95,-335,92], [0,-21,82]], till: [[-39,-268,88], SKARMEN] },
     { namn: 'final', start: 41.6, lins: 70, bland: 8, skift: -.20, fran: [[190,-560,16], [0,0,72]], till: [[70,-455,44], [0,0,68]] },
 ];
 
