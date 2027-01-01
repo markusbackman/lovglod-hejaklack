@@ -489,7 +489,8 @@ def build_one():
     OUT.mkdir(parents=True, exist_ok=True)
     # Fit test: just the face (lip + slot), to try the display before the 10 h print.
     coupon_z0 = CZ - TAB_R - 5 if USB_BOTTOM else CZ - SLOT_R - 5
-    coupon = front ^ box(CX - SLOT_R - 8, CX + SLOT_R + 8, FACE_Y - 15, SLOT_BACK + 4, coupon_z0, CAP_Z)
+    coupon = front ^ box(CX - SLOT_R - 8, CX + SLOT_R + 8, FACE_Y - 15, SLOT_BACK + 4, coupon_z0,
+                         max(CAP_Z, WINDOW_Z + WINDOW_D / 2 + 3))     # with the whole window
     cm = coupon.to_mesh()
     import trimesh
     trimesh.Trimesh(np.asarray(cm.vert_properties)[:, :3], np.asarray(cm.tri_verts)).export(OUT / "face_fit_test.stl")
@@ -504,16 +505,23 @@ def build_one():
     cavities = [slot, plug] + ([plug_duct(stride=8), underside_groove()] if USB_BOTTOM else [chan, port])
     blocker = (m3d.Manifold.batch_boolean(cavities, m3d.OpType.Add)
                ^ box(-big, big, -big, big, 0.0, CAP_Z - 0.01))
-    bm = blocker.to_mesh()
-    blockers = {"figure": dict(V=np.asarray(bm.vert_properties)[:, :3].astype(np.float64),
-                               T=np.asarray(bm.tri_verts).astype(np.int64))}
+    def plain(solid):
+        m = solid.to_mesh()
+        return dict(V=np.asarray(m.vert_properties)[:, :3].astype(np.float64),
+                    T=np.asarray(m.tri_verts).astype(np.int64))
+
+    blockers = {"figure": plain(blocker), "fit_test": plain(blocker ^ box(-big, big, -big, big, coupon_z0, big))}
     print(f"support blocker: {len(blockers['figure']['T'])} tris, {blocker.volume()/1000:.1f} cm3")
 
     meshes = {}
     for name, solid in (("figure", front), ("cap", cap)):
         meshes[name] = paint(solid, model_id, P, V, T, paint_of)
     checks(meshes, V)
-    write_3mf(meshes, settings, blockers)
+    # the fit test goes on the first plate, in one colour
+    write_3mf({"fit_test": plain(coupon), **meshes}, settings, blockers)
+    np.savez_compressed(OUT / "preview_meshes.npz",
+                        **{f"{k}_{n}": v for n, m in meshes.items() for k, v in m.items() if k != "src"},
+                        **{f"src_{n}": m["src"].astype(str) for n, m in meshes.items()})
     print(f"done {time.time()-t0:.1f}s")
 
 
@@ -625,9 +633,12 @@ def write_3mf(meshes, settings, blockers=None):
             # both print upright: the figure on its base, the cap on its flat seam face
             lo, hi = meshes[name]["V"].min(0), meshes[name]["V"].max(0)
             # X2D: the second nozzle can't reach x < 20.5, and tree supports spread ~13 mm left of
-            # the figure. Plate 2 starts 1.2 plate widths to the right of plate 1.
-            px = 120 if name == "figure" else 1.2 * 256 + 128
-            tr = f"1 0 0 0 1 0 0 0 1 {px-(lo[0]+hi[0])/2:.3f} {128-(lo[1]+hi[1])/2:.3f} {-lo[2]:.3f}"
+            # the figure. Bambu Studio lays plates out in rows of ceil(sqrt(count)), 1.2 plate
+            # widths apart, the next row below.
+            cols = int(np.ceil(np.sqrt(len(meshes))))
+            px = (120 if name == "figure" else 128) + 1.2 * 256 * (i % cols)
+            py = 128 - 1.2 * 256 * (i // cols)
+            tr = f"1 0 0 0 1 0 0 0 1 {px-(lo[0]+hi[0])/2:.3f} {py-(lo[1]+hi[1])/2:.3f} {-lo[2]:.3f}"
             build.append(f'<item objectid="{obj_id}" p:UUID="{obj_id:08x}-b1ec-4553-aec9-835e5b724bb4" transform="{tr}" printable="1"/>')
             cfg.append(f'<object id="{obj_id}"><metadata key="name" value="{name}"/><metadata key="extruder" value="1"/>'
                        + "".join(f'<part id="{vid}" subtype="{sub}"><metadata key="name" value="{vname}"/>'
@@ -659,11 +670,10 @@ def write_3mf(meshes, settings, blockers=None):
         project = json.loads(settings)
         for k in ("wipe_tower_x", "wipe_tower_y"):      # one position per plate
             project[k] = project[k][:1] * len(meshes)
+        # Bambu Studio's own spot puts the figure's prime tower 2 mm over the back edge of the plate
+        project["wipe_tower_y"] = ["196"] * len(meshes)
         z.writestr("Metadata/project_settings.config", json.dumps(project, indent=4))
     print("wrote", out)
-    np.savez_compressed(OUT / "preview_meshes.npz",
-                        **{f"{k}_{n}": v for n, m in meshes.items() for k, v in m.items() if k != "src"},
-                        **{f"src_{n}": m["src"].astype(str) for n, m in meshes.items()})
 
 
 if __name__ == "__main__":

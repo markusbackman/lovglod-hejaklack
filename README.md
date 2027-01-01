@@ -42,7 +42,7 @@ Each version folder has:
 
 | File | What |
 |---|---|
-| `astro_fan_display.3mf` | Bambu project: figure + helmet cap, 4 filaments painted (green, yellow, black, white). The figure carries a support blocker over its inner cavities |
+| `astro_fan_display.3mf` | Bambu project with three plates: fit test (one colour), figure, helmet cap. 4 filaments painted (green, yellow, black, white). The figure carries a support blocker over its inner cavities |
 | `single_colour_figure.stl`, `single_colour_cap.stl` | Same parts without paint, for a one-colour test print (written by hand from `preview_meshes.npz`, not by `build.py`) |
 | `face_fit_test.stl` | Only the face: lip + display slot. Print it first and drop the display in |
 | `renders/` | Front/back/side/exploded views and a labelled cutaway |
@@ -129,7 +129,7 @@ The result is cached as `build/paint_<hash>.npz` and redone only when the source
 
 ## Assembly
 
-1. Print `face_fit_test.stl` and check that the display drops in and sits against the lip.
+1. Print `face_fit_test.stl` (also plate 1 of the 3MF) and check that the display drops in and sits against the lip.
 2. Print the 3MF. The figure prints upright on its base, with supports for the arm, chin and
    the top of the window. The cap prints upright on its flat seam face.
    The figure has a **support blocker** (a second volume, "figure support blocker") filling the
@@ -191,6 +191,7 @@ belong to IF Björklöven.
 - 2027-01-01: lcd146 went from 1.7× to 1.45×, so the round screen fills the height of the visor. The
   flat face is 1.3 mm further back (`face_y`), which keeps about 1.2 mm of wall at the front of the
   neck.
+- 2027-01-01: the fit test is plate 1 of the 3MF, and the prime tower moved inside the plate.
 
 ## Don't
 
