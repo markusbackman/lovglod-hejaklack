@@ -25,7 +25,7 @@ Node, Google Chrome and Xcode's command line tools.
 | `koda.swift` | Frames and music to MP4 |
 | `figur.mjs` | The painted 3MF to a binary mesh, one group per filament colour |
 | `ark.swift` | Contact sheet: `swiftc -O ark.swift -o ut/ark && ut/ark ut/stillbilder ut/ark.jpg 4` |
-| `tillgangar/ansikte/` | The face in the video, a copy of `face/js/face.js` and `life.js` from commit 9b050db (pull request 5). To use a newer face, copy the files here and render again |
+| `tillgangar/ansikte/` | The face in the video, a copy of `face/js/face.js` and `life.js` from commit 7557b66. To use a newer face, copy the files here and render again |
 
 The cameras and lights are set for a figure at 1.7x, so `film.js` enlarges the 1.45x figure to that
 size. If the scale, `face_y` or the window changes in `build.py`, change the numbers under
