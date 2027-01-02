@@ -718,24 +718,17 @@ export const lifeMethods = {
                 const left = this.secondsLeft();
                 ring(COLORS.accent, 0.12 + 0.2 * breath + warm);
                 if (left > ARENA_S) break;
-                const f = (1 - left / ARENA_S) * 60;          // the stands fill, dark is time left
-                this._seats(pen, i => {
-                    if (i > f) return [COLORS.dim, 0.28];
-                    const c = i % 3 ? COLORS.label : COLORS.accent;
-                    if (i > f - 1) return [COLORS.text, 0.5 + 0.5 * Math.abs(wob(t, 0.5))];
-                    const wave = mood === 'warmup' ? Math.pow(Math.max(0, wob(t, 0.25, -i / 60 * TAU)), 6) : 0;
-                    return [c, 0.72 + 0.28 * wob(t, 0.25, i * 1.7), 3.6 + 2.6 * wave];
-                });
+                this._line(pen, 1 - left / ARENA_S, COLORS.accent, mood === 'warmup' ? 0.3 : 0.15);
                 break;
             }
             case 'walkon': {
                 const left = this.secondsLeft();
                 ring(COLORS.label, 0.25 + 0.2 * Math.abs(wob(t, 0.5)));
-                if (left > WALKON_LINE_S || left <= 0)
-                    this._seats(pen, i => [(Math.floor(i / 5) + Math.floor(t / 2)) % 2 ? COLORS.accent : COLORS.label, 1, 4.4]);
+                if (left > WALKON_LINE_S || left <= 0) this._line(pen, 1, COLORS.accent, 0.5);
                 else {                                        // the green line growing from the top
-                    const q = (t % 3) / 1.5, fade = 1 - clamp((q - 1.4) / 0.35, 0, 1);
-                    this._seats(pen, (i, d) => [COLORS.label, d <= q ? fade : 0.12, 4.8]);
+                    const q = (t % 3) / 1.5, fade = 1 - clamp((q - 1.4) / 0.35, 0, 1), an = Math.PI * Math.min(1, q);
+                    pen.arc(C, C, 198, 0, TAU, 10, COLORS.mouthInside);
+                    pen.arc(C, C, 198, -Math.PI / 2 - an, -Math.PI / 2 + an, 11, COLORS.label, fade);
                 }
                 break;
             }
@@ -786,6 +779,15 @@ export const lifeMethods = {
         // a shot lights the end it was aimed at
         if (name === 'shotUs') pen.glow(412, 200, 0, 130, COLORS.label, 0.7 * bump((t - act.t0) / 1.2));
         if (name === 'shotThem') pen.glow(0, 200, 0, 130, ICE, 0.6 * bump((t - act.t0) / 1.2));
+    },
+    // The countdown: the line from the update screen, filled to k. It swells and
+    // dims a little at hz, like breathing, and its tip glows.
+    _line(pen, k, c, hz) {
+        const b = 0.5 + 0.5 * wob(this.t, hz), end = -Math.PI / 2 + TAU * clamp(k, 0, 1);
+        pen.arc(C, C, 198, 0, TAU, 10, COLORS.mouthInside);
+        if (k <= 0.001) return;
+        pen.arc(C, C, 198, -Math.PI / 2, end, 8.5 + 3.5 * b, c, 0.78 + 0.22 * b);
+        if (k < 1) pen.glow(C + Math.cos(end) * 198, C + Math.sin(end) * 198, 0, 20, COLORS.text, 0.25 + 0.5 * b);
     },
     _party(pen) {                                   // won it in extra time: gold and green race round the rim
         const t = this.t;

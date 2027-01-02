@@ -35,8 +35,8 @@ which only exists in ESP-IDF 5.
 | Won last game | happy ∩ eyes, blushing, until the next puck drop (max 14 days) |
 | Lost last game | droopy for 12 hours |
 | Between games | a small moment every 20–50 s: fika, a puck, a falling leaf, the scarf, the 1987 cup … |
-| Match day | excited; the arena on the rim fills up from 6 h before, cheers at 3 h, 1 h, 30, 15 and 5 min |
-| Warm-up / walk-on | clock to puck drop and the wave; "HÄR KOMMER LÖVEN!" 2.5 min before; 10 … 1 |
+| Match day | excited; a breathing line grows around the rim from 6 h before, cheers at 3 h, 1 h, 30, 15 and 5 min |
+| Warm-up / walk-on | clock to puck drop, the line breathes faster; "HÄR KOMMER LÖVEN!" 2.5 min before; 10 … 1 |
 | Live, level / leading / trailing | eyes follow the puck; smug; worried |
 | Late in the 3rd, one goal in it | sweating, wavy mouth, a heartbeat that speeds up |
 | Power play / box play | determined / nervous |

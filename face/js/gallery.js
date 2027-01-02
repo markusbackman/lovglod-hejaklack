@@ -55,10 +55,10 @@ const SCENES = [
     ['Norrsken', 'sover och drömmer', { now: on(1, 16, 2) }, null, 4],
 
     ['Mot nedsläpp'],
-    ['Läktaren fylls', '4 h kvar', { next: { ...BASE.next, start: inHours(4) } }, null, 1],
-    ['Läktaren fylls', '50 min kvar', { next: { ...BASE.next, start: inHours(0.84) } }, null, 1],
+    ['Linjen växer', '4 h kvar', { next: { ...BASE.next, start: inHours(4) } }, null, 1],
+    ['Linjen växer', '50 min kvar', { next: { ...BASE.next, start: inHours(0.84) } }, null, 1],
     ['En kvart kvar', '', { next: { ...BASE.next, start: inHours(0.25) } }, f => { f._startAct('hop'); f._say('15 MIN KVAR!', 3.4); }, 1.2],
-    ['Uppvärmning', 'vågen går', { next: { ...BASE.next, start: inHours(0.15) } }, null, 2],
+    ['Uppvärmning', 'linjen andas snabbare', { next: { ...BASE.next, start: inHours(0.15) } }, null, 2],
     ['Här kommer Löven!', '2,5 min kvar', { next: { ...BASE.next, start: inHours(140 / 3600) } }, f => f.event('walkonIn'), 1.8],
     ['Intåg', 'laget åker in', { next: { ...BASE.next, start: inHours(100 / 3600) } }, null, 5],
     ['Sista halvminuten', 'grön linje', { next: { ...BASE.next, start: inHours(20 / 3600) } }, null, 4],
