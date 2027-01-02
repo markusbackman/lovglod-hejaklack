@@ -796,22 +796,16 @@ void Face::drawRim(Pen &pen) const {
         case Mood::Warmup: {
             ring(colors.accent, 0.12f + 0.2f * breath + warm);
             if (left > ARENA_S) break;
-            const float f = (1 - (float)left / ARENA_S) * 60;     // the stands fill, dark is time left
-            seats(pen, [&](int i, float) -> Seat {
-                if (i > f) return {colors.dim, 0.28f, 3.6f};
-                if (i > f - 1) return {colors.text, 0.5f + 0.5f * fabsf(wob(t, 0.5f)), 3.6f};
-                const float wave = mood == Mood::Warmup ? powf(fmaxf(0, wob(t, 0.25f, -i / 60.0f * TAU)), 6) : 0;
-                return {i % 3 ? colors.label : colors.accent, 0.72f + 0.28f * wob(t, 0.25f, i * 1.7f), 3.6f + 2.6f * wave};
-            });
+            countdownLine(pen, 1 - (float)left / ARENA_S, colors.accent, mood == Mood::Warmup ? 0.3f : 0.15f);
             break;
         }
         case Mood::Walkon:
             ring(colors.label, 0.25f + 0.2f * fabsf(wob(t, 0.5f)));
-            if (left > WALKON_LINE_S || left <= 0)
-                seats(pen, [&](int i, float) -> Seat { return {(i / 5 + (int)(t / 2)) % 2 ? colors.accent : colors.label, 1, 4.4f}; });
+            if (left > WALKON_LINE_S || left <= 0) countdownLine(pen, 1, colors.accent, 0.5f);
             else {                                                // the green line growing from the top
-                const float q = fmodf(t, 3) / 1.5f, fade = 1 - clampf((q - 1.4f) / 0.35f, 0, 1);
-                seats(pen, [&](int, float d) -> Seat { return {colors.label, d <= q ? fade : 0.12f, 4.8f}; });
+                const float q = fmodf(t, 3) / 1.5f, fade = 1 - clampf((q - 1.4f) / 0.35f, 0, 1), an = KPI * fminf(1, q);
+                pen.arc(C, C, 198, -KPI, KPI, 10, colors.mouthInside);
+                pen.arc(C, C, 198, -KPI / 2 - an, -KPI / 2 + an, 11, colors.label, fade);
             }
             break;
         case Mood::Live:
@@ -864,6 +858,15 @@ void Face::drawRim(Pen &pen) const {
     // a shot lights the end it was aimed at
     if (id == A_SHOT_US)   pen.glow(412, 200, 0, 130, colors.label, 0.7f * bump((t - act->t0) / 1.2f));
     if (id == A_SHOT_THEM) pen.glow(0, 200, 0, 130, ICE, 0.6f * bump((t - act->t0) / 1.2f));
+}
+// The countdown: the line from the update screen, filled to k. It swells and
+// dims a little at hz, like breathing, and its tip glows.
+void Face::countdownLine(Pen &pen, float k, uint32_t c, float hz) const {
+    const float b = 0.5f + 0.5f * wob(mT, hz), end = -KPI / 2 + TAU * clampf(k, 0, 1);
+    pen.arc(C, C, 198, -KPI, KPI, 10, colors.mouthInside);
+    if (k <= 0.001f) return;
+    pen.arc(C, C, 198, -KPI / 2, end, 8.5f + 3.5f * b, c, 0.78f + 0.22f * b);
+    if (k < 1) pen.glow(C + cosf(end) * 198, C + sinf(end) * 198, 0, 20, colors.text, 0.25f + 0.5f * b);
 }
 void Face::party(Pen &pen) const {                                // won it in extra time: gold and green race round the rim
     const float t = mT;

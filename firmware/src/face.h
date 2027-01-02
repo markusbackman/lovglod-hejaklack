@@ -187,6 +187,7 @@ private:
     bool    inShootout() const { return world.live.valid && world.live.state == LiveState::Shootout; }
     bool    staged() const;               // a scene is playing where the score usually is
     void    kicked(bool us, bool goal);
+    void    countdownLine(Pen &pen, float k, uint32_t c, float hz) const;
     void    party(Pen &pen) const;
 
     bool    busy() const;                 // something bigger than a blink is running
